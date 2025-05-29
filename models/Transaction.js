@@ -145,10 +145,8 @@ class Transaction {
       // 验证交易数据
       this.validateTransactionData(transactionData);
       
-      // 开始数据库事务
-      await db.beginTransaction();
-      
-      try {
+      // 使用数据库事务
+      return await db.transaction(async () => {
         // 创建交易记录
         const insertSql = `
           INSERT INTO transactions 
@@ -165,15 +163,8 @@ class Transaction {
         // 根据交易类型更新相关数据
         await this.processTransaction(transactionData);
         
-        // 提交事务
-        await db.commit();
-        
         return transactionId;
-      } catch (error) {
-        // 回滚事务
-        await db.rollback();
-        throw error;
-      }
+      });
     } catch (error) {
       console.error('创建交易失败:', error);
       throw error;
@@ -189,10 +180,8 @@ class Transaction {
         throw new Error('交易记录不存在');
       }
       
-      // 开始数据库事务
-      await db.beginTransaction();
-      
-      try {
+      // 使用数据库事务
+      return await db.transaction(async () => {
         // 撤销交易影响
         await this.reverseTransaction(transaction);
         
@@ -200,15 +189,8 @@ class Transaction {
         const sql = 'DELETE FROM transactions WHERE id = ?';
         const result = await db.query(sql, [id]);
         
-        // 提交事务
-        await db.commit();
-        
         return result.affectedRows > 0;
-      } catch (error) {
-        // 回滚事务
-        await db.rollback();
-        throw error;
-      }
+      });
     } catch (error) {
       console.error('删除交易失败:', error);
       throw error;

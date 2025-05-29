@@ -5,7 +5,8 @@ const isAuthenticated = (req, res, next) => {
   if (req.session && req.session.userId) {
     return next();
   } else {
-    if (req.xhr || req.headers.accept.indexOf('json') > -1) {
+    const accept = req.headers.accept || '';
+    if (req.xhr || accept.indexOf('json') > -1) {
       // AJAX请求返回JSON
       return res.status(401).json({ 
         success: false, 
