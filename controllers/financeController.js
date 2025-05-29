@@ -1,0 +1,562 @@
+const Company = require('../models/Company');
+const Shareholder = require('../models/Shareholder');
+const Transaction = require('../models/Transaction');
+
+class FinanceController {
+  // ============ 公司管理 ============
+  
+  // 显示公司列表页面
+  static async getCompanies(req, res) {
+    try {
+      const page = parseInt(req.query.page) || 1;
+      const keyword = req.query.keyword || '';
+      
+      const result = await Company.getAll(page, 10, keyword);
+      
+      res.render('finance/companies', {
+        title: '公司管理 - 富米内部系统',
+        companies: result.companies,
+        pagination: result.pagination,
+        filters: { keyword },
+        currentPage: 'finance-companies'
+      });
+    } catch (error) {
+      console.error('获取公司列表失败:', error);
+      res.status(500).render('error', {
+        title: '错误 - 富米内部系统',
+        message: '获取公司列表失败',
+        error: {}
+      });
+    }
+  }
+  
+  // 添加公司
+  static async addCompany(req, res) {
+    try {
+      const { name, registered_capital, balance } = req.body;
+      
+      if (!name || !name.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: '公司名称不能为空'
+        });
+      }
+      
+      const companyData = {
+        name: name.trim(),
+        registered_capital: parseFloat(registered_capital) || 0,
+        balance: parseFloat(balance) || 0
+      };
+      
+      const id = await Company.create(companyData);
+      
+      res.json({
+        success: true,
+        message: '公司添加成功',
+        data: { id, ...companyData }
+      });
+    } catch (error) {
+      console.error('添加公司失败:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || '添加公司失败'
+      });
+    }
+  }
+  
+  // 更新公司信息
+  static async updateCompany(req, res) {
+    try {
+      const { id } = req.params;
+      const { name, registered_capital, balance } = req.body;
+      
+      if (!name || !name.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: '公司名称不能为空'
+        });
+      }
+      
+      const companyData = {
+        name: name.trim(),
+        registered_capital: parseFloat(registered_capital) || 0,
+        balance: parseFloat(balance) || 0
+      };
+      
+      const success = await Company.update(id, companyData);
+      
+      if (success) {
+        res.json({
+          success: true,
+          message: '公司信息更新成功'
+        });
+      } else {
+        res.status(404).json({
+          success: false,
+          message: '公司不存在'
+        });
+      }
+    } catch (error) {
+      console.error('更新公司失败:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || '更新公司失败'
+      });
+    }
+  }
+  
+  // 删除公司
+  static async deleteCompany(req, res) {
+    try {
+      const { id } = req.params;
+      
+      const success = await Company.delete(id);
+      
+      if (success) {
+        res.json({
+          success: true,
+          message: '公司删除成功'
+        });
+      } else {
+        res.status(404).json({
+          success: false,
+          message: '公司不存在'
+        });
+      }
+    } catch (error) {
+      console.error('删除公司失败:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || '删除公司失败'
+      });
+    }
+  }
+  
+  // 获取公司信息（API）
+  static async getCompanyById(req, res) {
+    try {
+      const { id } = req.params;
+      
+      const company = await Company.getById(id);
+      
+      if (company) {
+        res.json({
+          success: true,
+          data: company
+        });
+      } else {
+        res.status(404).json({
+          success: false,
+          message: '公司不存在'
+        });
+      }
+    } catch (error) {
+      console.error('获取公司信息失败:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || '获取公司信息失败'
+      });
+    }
+  }
+  
+  // ============ 股东管理 ============
+  
+  // 显示股东列表页面
+  static async getShareholders(req, res) {
+    try {
+      const page = parseInt(req.query.page) || 1;
+      const filters = {
+        company_id: req.query.company_id || '',
+        keyword: req.query.keyword || ''
+      };
+      
+      const result = await Shareholder.getAll(page, 10, filters);
+      const companies = await Company.search(); // 获取公司列表用于筛选
+      
+      res.render('finance/shareholders', {
+        title: '股东管理 - 富米内部系统',
+        shareholders: result.shareholders,
+        companies,
+        pagination: result.pagination,
+        filters,
+        currentPage: 'finance-shareholders'
+      });
+    } catch (error) {
+      console.error('获取股东列表失败:', error);
+      res.status(500).render('error', {
+        title: '错误 - 富米内部系统',
+        message: '获取股东列表失败',
+        error: {}
+      });
+    }
+  }
+  
+  // 添加股东
+  static async addShareholder(req, res) {
+    try {
+      const { company_id, name, percentage, paid_capital } = req.body;
+      
+      if (!company_id || !name || !name.trim() || !percentage) {
+        return res.status(400).json({
+          success: false,
+          message: '请填写完整的股东信息'
+        });
+      }
+      
+      const shareholderData = {
+        company_id: parseInt(company_id),
+        name: name.trim(),
+        percentage: parseFloat(percentage),
+        paid_capital: parseFloat(paid_capital) || 0
+      };
+      
+      const id = await Shareholder.create(shareholderData);
+      
+      res.json({
+        success: true,
+        message: '股东添加成功',
+        data: { id, ...shareholderData }
+      });
+    } catch (error) {
+      console.error('添加股东失败:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || '添加股东失败'
+      });
+    }
+  }
+  
+  // 更新股东信息
+  static async updateShareholder(req, res) {
+    try {
+      const { id } = req.params;
+      const { name, percentage, paid_capital } = req.body;
+      
+      if (!name || !name.trim() || !percentage) {
+        return res.status(400).json({
+          success: false,
+          message: '请填写完整的股东信息'
+        });
+      }
+      
+      const shareholderData = {
+        name: name.trim(),
+        percentage: parseFloat(percentage),
+        paid_capital: parseFloat(paid_capital) || 0
+      };
+      
+      const success = await Shareholder.update(id, shareholderData);
+      
+      if (success) {
+        res.json({
+          success: true,
+          message: '股东信息更新成功'
+        });
+      } else {
+        res.status(404).json({
+          success: false,
+          message: '股东不存在'
+        });
+      }
+    } catch (error) {
+      console.error('更新股东失败:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || '更新股东失败'
+      });
+    }
+  }
+  
+  // 删除股东
+  static async deleteShareholder(req, res) {
+    try {
+      const { id } = req.params;
+      
+      const success = await Shareholder.delete(id);
+      
+      if (success) {
+        res.json({
+          success: true,
+          message: '股东删除成功'
+        });
+      } else {
+        res.status(404).json({
+          success: false,
+          message: '股东不存在'
+        });
+      }
+    } catch (error) {
+      console.error('删除股东失败:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || '删除股东失败'
+      });
+    }
+  }
+  
+  // 获取股东信息（API）
+  static async getShareholderById(req, res) {
+    try {
+      const { id } = req.params;
+      
+      const shareholder = await Shareholder.getById(id);
+      
+      if (shareholder) {
+        res.json({
+          success: true,
+          data: shareholder
+        });
+      } else {
+        res.status(404).json({
+          success: false,
+          message: '股东不存在'
+        });
+      }
+    } catch (error) {
+      console.error('获取股东信息失败:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || '获取股东信息失败'
+      });
+    }
+  }
+  
+  // 验证公司股东结构
+  static async validateCompanyStructure(req, res) {
+    try {
+      const { company_id } = req.params;
+      
+      const validation = await Shareholder.validateCompanyStructure(company_id);
+      
+      res.json({
+        success: true,
+        data: validation
+      });
+    } catch (error) {
+      console.error('验证公司股东结构失败:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || '验证失败'
+      });
+    }
+  }
+  
+  // ============ 交易管理 ============
+  
+  // 显示交易列表页面
+  static async getTransactions(req, res) {
+    try {
+      const page = parseInt(req.query.page) || 1;
+      const filters = {
+        transaction_type: req.query.transaction_type || '',
+        from_id: req.query.from_id || '',
+        to_id: req.query.to_id || '',
+        shareholder_id: req.query.shareholder_id || '',
+        date_start: req.query.date_start || '',
+        date_end: req.query.date_end || '',
+        keyword: req.query.keyword || ''
+      };
+      
+      const result = await Transaction.getAll(page, 10, filters);
+      const companies = await Company.search(); // 获取公司列表用于筛选
+      const shareholders = await Shareholder.getAll(1, 1000, {}); // 获取股东列表用于筛选
+      
+      res.render('finance/transactions', {
+        title: '交易管理 - 富米内部系统',
+        transactions: result.transactions,
+        companies,
+        shareholders: shareholders.shareholders,
+        transactionTypes: Transaction.TYPES,
+        pagination: result.pagination,
+        filters,
+        currentPage: 'finance-transactions'
+      });
+    } catch (error) {
+      console.error('获取交易列表失败:', error);
+      res.status(500).render('error', {
+        title: '错误 - 富米内部系统',
+        message: '获取交易列表失败',
+        error: {}
+      });
+    }
+  }
+  
+  // 添加交易
+  static async addTransaction(req, res) {
+    try {
+      const { 
+        transaction_type, 
+        from_id, 
+        to_id, 
+        shareholder_id, 
+        amount, 
+        description, 
+        transaction_date 
+      } = req.body;
+      
+      if (!transaction_type || !amount || !transaction_date) {
+        return res.status(400).json({
+          success: false,
+          message: '请填写完整的交易信息'
+        });
+      }
+      
+      const transactionData = {
+        transaction_type,
+        from_id: from_id || null,
+        to_id: to_id || null,
+        shareholder_id: shareholder_id || null,
+        amount: parseFloat(amount),
+        description: description ? description.trim() : '',
+        transaction_date
+      };
+      
+      const id = await Transaction.create(transactionData);
+      
+      res.json({
+        success: true,
+        message: '交易添加成功',
+        data: { id, ...transactionData }
+      });
+    } catch (error) {
+      console.error('添加交易失败:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || '添加交易失败'
+      });
+    }
+  }
+  
+  // 删除交易
+  static async deleteTransaction(req, res) {
+    try {
+      const { id } = req.params;
+      
+      const success = await Transaction.delete(id);
+      
+      if (success) {
+        res.json({
+          success: true,
+          message: '交易删除成功'
+        });
+      } else {
+        res.status(404).json({
+          success: false,
+          message: '交易记录不存在'
+        });
+      }
+    } catch (error) {
+      console.error('删除交易失败:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || '删除交易失败'
+      });
+    }
+  }
+  
+  // 获取交易详情
+  static async getTransactionById(req, res) {
+    try {
+      const { id } = req.params;
+      
+      const transaction = await Transaction.getById(id);
+      
+      if (transaction) {
+        res.json({
+          success: true,
+          data: transaction
+        });
+      } else {
+        res.status(404).json({
+          success: false,
+          message: '交易记录不存在'
+        });
+      }
+    } catch (error) {
+      console.error('获取交易详情失败:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || '获取交易详情失败'
+      });
+    }
+  }
+  
+  // ============ 财务仪表板 ============
+  
+  // 显示财务仪表板
+  static async getDashboard(req, res) {
+    try {
+      // 获取统计数据
+      const companyStats = await Company.getStats();
+      const shareholderStats = await Shareholder.getStats();
+      const transactionStats = await Transaction.getStats();
+      
+      // 获取最近的交易记录
+      const recentTransactions = await Transaction.getAll(1, 5, {});
+      
+      // 获取公司列表（用于显示公司概览）
+      const companiesResult = await Company.getAll(1, 10, '');
+      
+      res.render('finance/dashboard', {
+        title: '财务仪表板 - 富米内部系统',
+        companyStats,
+        shareholderStats,
+        transactionStats,
+        recentTransactions: recentTransactions.transactions,
+        companies: companiesResult.companies,
+        currentPage: 'finance-dashboard'
+      });
+    } catch (error) {
+      console.error('获取财务仪表板数据失败:', error);
+      res.status(500).render('error', {
+        title: '错误 - 富米内部系统',
+        message: '获取财务仪表板数据失败',
+        error: {}
+      });
+    }
+  }
+  
+  // ============ API 接口 ============
+  
+  // 获取公司的股东列表（API）
+  static async getCompanyShareholders(req, res) {
+    try {
+      const { company_id } = req.params;
+      
+      const shareholders = await Shareholder.getByCompanyId(company_id);
+      
+      res.json({
+        success: true,
+        data: shareholders
+      });
+    } catch (error) {
+      console.error('获取公司股东失败:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || '获取公司股东失败'
+      });
+    }
+  }
+  
+  // 搜索公司（API）
+  static async searchCompanies(req, res) {
+    try {
+      const { keyword } = req.query;
+      
+      const companies = await Company.search(keyword);
+      
+      res.json({
+        success: true,
+        data: companies
+      });
+    } catch (error) {
+      console.error('搜索公司失败:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || '搜索公司失败'
+      });
+    }
+  }
+}
+
+module.exports = FinanceController; 

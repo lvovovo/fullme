@@ -32,6 +32,31 @@
                     </a>
                 </div>
                 
+                <!-- 财务管理 -->
+                <div class="nav-link-section mt-3">
+                    <small class="text-light opacity-75 px-3 mb-2 d-block">财务管理</small>
+                    
+                    <a href="/finance/dashboard" class="nav-link <%= currentPage === 'finance-dashboard' ? 'active' : '' %>">
+                        <i class="fas fa-chart-pie"></i>
+                        财务仪表板
+                    </a>
+                    
+                    <a href="/finance/companies" class="nav-link <%= currentPage === 'finance-companies' ? 'active' : '' %>">
+                        <i class="fas fa-building"></i>
+                        公司管理
+                    </a>
+                    
+                    <a href="/finance/shareholders" class="nav-link <%= currentPage === 'finance-shareholders' ? 'active' : '' %>">
+                        <i class="fas fa-users"></i>
+                        股东管理
+                    </a>
+                    
+                    <a href="/finance/transactions" class="nav-link <%= currentPage === 'finance-transactions' ? 'active' : '' %>">
+                        <i class="fas fa-exchange-alt"></i>
+                        交易管理
+                    </a>
+                </div>
+                
                 <!-- 系统管理 -->
                 <% if (user && user.role === 'admin') { %>
                 <div class="nav-link-section mt-3">

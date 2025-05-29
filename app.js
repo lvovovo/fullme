@@ -13,6 +13,7 @@ const indexRouter = require('./routes/index');
 const authRouter = require('./routes/auth');
 const dashboardRouter = require('./routes/dashboard');
 const guestServiceRouter = require('./routes/guest-service');
+const financeRouter = require('./routes/finance');
 const publicRouter = require('./routes/public');
 
 // 创建Express应用
@@ -63,6 +64,7 @@ app.use('/', indexRouter);
 app.use('/auth', authRouter);
 app.use('/dashboard', dashboardRouter);
 app.use('/guest-service', guestServiceRouter);
+app.use('/finance', financeRouter);
 app.use('/public', publicRouter);
 
 // 404 错误处理

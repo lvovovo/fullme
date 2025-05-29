@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="/styles/admin.css" rel="stylesheet">
+</head>
+
+<body>
+    <%- include('../partials/navbar') %>
+
+    <div class="container-fluid">
+        <div class="row">
+            <%- include('../partials/sidebar') %>
+
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+                <div class="pt-3 pb-2 mb-3 border-bottom">
+                    <h1 class="h2">
+                        <i class="bi bi-graph-up-arrow text-primary"></i>
+                        财务仪表板
+                    </h1>
+                </div>
+
+                <!-- 统计卡片 -->
+                <div class="row mb-4">
+                    <div class="col-xl-3 col-md-6 mb-4">
+                        <div class="card border-left-primary shadow h-100 py-2">
+                            <div class="card-body">
+                                <div class="row no-gutters align-items-center">
+                                    <div class="col mr-2">
+                                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                                            公司总数
+                                        </div>
+                                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                            <%= companyStats.total_companies || 0 %>
+                                        </div>
+                                    </div>
+                                    <div class="col-auto">
+                                        <i class="bi bi-building text-primary fa-2x"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-xl-3 col-md-6 mb-4">
+                        <div class="card border-left-success shadow h-100 py-2">
+                            <div class="card-body">
+                                <div class="row no-gutters align-items-center">
+                                    <div class="col mr-2">
+                                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                                            注册资本总额
+                                        </div>
+                                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                            ¥<%= Number(companyStats.total_registered_capital || 0).toLocaleString() %>
+                                        </div>
+                                    </div>
+                                    <div class="col-auto">
+                                        <i class="bi bi-currency-dollar text-success fa-2x"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-xl-3 col-md-6 mb-4">
+                        <div class="card border-left-info shadow h-100 py-2">
+                            <div class="card-body">
+                                <div class="row no-gutters align-items-center">
+                                    <div class="col mr-2">
+                                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                            余额总额
+                                        </div>
+                                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                            ¥<%= Number(companyStats.total_balance || 0).toLocaleString() %>
+                                        </div>
+                                    </div>
+                                    <div class="col-auto">
+                                        <i class="bi bi-piggy-bank text-info fa-2x"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-xl-3 col-md-6 mb-4">
+                        <div class="card border-left-warning shadow h-100 py-2">
+                            <div class="card-body">
+                                <div class="row no-gutters align-items-center">
+                                    <div class="col mr-2">
+                                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                                            交易总数
+                                        </div>
+                                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                            <%= transactionStats.total_transactions || 0 %>
+                                        </div>
+                                    </div>
+                                    <div class="col-auto">
+                                        <i class="bi bi-arrow-repeat text-warning fa-2x"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 公司概览 -->
+                <div class="row mb-4">
+                    <div class="col-lg-8">
+                        <div class="card shadow mb-4">
+                            <div class="card-header py-3">
+                                <h6 class="m-0 font-weight-bold text-primary">
+                                    <i class="bi bi-building"></i>
+                                    公司概览
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="table-responsive">
+                                    <table class="table table-bordered">
+                                        <thead>
+                                            <tr>
+                                                <th>公司名称</th>
+                                                <th>注册资本</th>
+                                                <th>余额</th>
+                                                <th>创建时间</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <% if (companies && companies.length > 0) { %>
+                                                <% companies.forEach(company => { %>
+                                                    <tr>
+                                                        <td><%= company.name %></td>
+                                                        <td>¥<%= Number(company.registered_capital).toLocaleString() %></td>
+                                                        <td>¥<%= Number(company.balance).toLocaleString() %></td>
+                                                        <td>
+                                                            <script>
+                                                                document.write(
+                                                                    (() => {
+                                                                        const utcDate = new Date('<%= company.created_at %>');
+                                                                        return utcDate.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' });
+                                                                    })()
+                                                                );
+                                                            </script>
+                                                        </td>
+                                                    </tr>
+                                                <% }) %>
+                                            <% } else { %>
+                                                <tr>
+                                                    <td colspan="4" class="text-center">暂无公司数据</td>
+                                                </tr>
+                                            <% } %>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="text-center">
+                                    <a href="/finance/companies" class="btn btn-primary">
+                                        <i class="bi bi-arrow-right"></i>
+                                        查看所有公司
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 最近交易 -->
+                    <div class="col-lg-4">
+                        <div class="card shadow mb-4">
+                            <div class="card-header py-3">
+                                <h6 class="m-0 font-weight-bold text-primary">
+                                    <i class="bi bi-clock-history"></i>
+                                    最近交易
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                <% if (recentTransactions && recentTransactions.length > 0) { %>
+                                    <% recentTransactions.forEach(transaction => { %>
+                                        <div class="d-flex align-items-center mb-3">
+                                            <div class="me-3">
+                                                <% if (transaction.transaction_type === 'capital') { %>
+                                                    <i class="bi bi-arrow-down-circle text-success"></i>
+                                                <% } else if (transaction.transaction_type === 'intercompany') { %>
+                                                    <i class="bi bi-arrow-repeat text-primary"></i>
+                                                <% } else { %>
+                                                    <i class="bi bi-arrow-up-circle text-warning"></i>
+                                                <% } %>
+                                            </div>
+                                            <div class="flex-grow-1">
+                                                <div class="fw-bold">
+                                                    <% if (transaction.transaction_type === 'capital') { %>
+                                                        实缴金 - <%= transaction.shareholder_name %>
+                                                    <% } else { %>
+                                                        <%= transaction.from_company_name %> → <%= transaction.to_company_name %>
+                                                    <% } %>
+                                                </div>
+                                                <div class="text-muted small">
+                                                    ¥<%= Number(transaction.amount).toLocaleString() %>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    <% }) %>
+                                <% } else { %>
+                                    <p class="text-muted text-center">暂无交易记录</p>
+                                <% } %>
+                                <div class="text-center">
+                                    <a href="/finance/transactions" class="btn btn-outline-primary btn-sm">
+                                        查看所有交易
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 交易类型统计 -->
+                <% if (transactionStats.by_type && Object.keys(transactionStats.by_type).length > 0) { %>
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <div class="card shadow">
+                                <div class="card-header py-3">
+                                    <h6 class="m-0 font-weight-bold text-primary">
+                                        <i class="bi bi-pie-chart"></i>
+                                        交易类型统计
+                                    </h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <% Object.entries(transactionStats.by_type).forEach(([type, stats]) => { %>
+                                            <div class="col-md-4 mb-3">
+                                                <div class="card border-left-primary h-100">
+                                                    <div class="card-body">
+                                                        <div class="text-center">
+                                                            <div class="h5 font-weight-bold text-primary">
+                                                                <% if (type === 'capital') { %>
+                                                                    实缴金
+                                                                <% } else if (type === 'intercompany') { %>
+                                                                    往来款
+                                                                <% } else { %>
+                                                                    应付款
+                                                                <% } %>
+                                                            </div>
+                                                            <div class="text-muted">交易次数: <%= stats.count %></div>
+                                                            <div class="text-success">总金额: ¥<%= Number(stats.total_amount).toLocaleString() %></div>
+                                                            <div class="text-info">平均金额: ¥<%= Number(stats.avg_amount).toLocaleString() %></div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        <% }) %>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                <% } %>
+            </main>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <style>
+        .border-left-primary {
+            border-left: 0.25rem solid #4e73df !important;
+        }
+
+        .border-left-success {
+            border-left: 0.25rem solid #1cc88a !important;
+        }
+
+        .border-left-info {
+            border-left: 0.25rem solid #36b9cc !important;
+        }
+
+        .border-left-warning {
+            border-left: 0.25rem solid #f6c23e !important;
+        }
+
+        .text-xs {
+            font-size: 0.7rem;
+        }
+
+        .text-gray-800 {
+            color: #5a5c69 !important;
+        }
+
+        .fa-2x {
+            font-size: 2em;
+        }
+    </style>
+</body>
+
+</html> 
