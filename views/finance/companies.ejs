@@ -1,325 +1,357 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
+<%- include('../partials/header') %>
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><%= title %></title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
-    <link href="/styles/admin.css" rel="stylesheet">
-</head>
+<div class="container-fluid">
+    <div class="row">
+        <%- include('../partials/sidebar') %>
 
-<body>
-    <%- include('../partials/navbar') %>
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+            <div class="pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2">
+                    <i class="bi bi-building text-primary"></i>
+                    公司管理
+                </h1>
+            </div>
 
-    <div class="container-fluid">
-        <div class="row">
-            <%- include('../partials/sidebar') %>
-
-            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
-                <div class="pt-3 pb-2 mb-3 border-bottom">
-                    <h1 class="h2">
-                        <i class="bi bi-building text-primary"></i>
-                        公司管理
-                    </h1>
-                </div>
-
-                <!-- 搜索和操作栏 -->
-                <div class="row mb-4">
-                    <div class="col-md-6">
-                        <form method="GET" action="/finance/companies">
-                            <div class="input-group">
-                                <input type="text" name="keyword" class="form-control" placeholder="搜索公司名称..." value="<%= filters.keyword %>">
-                                <button class="btn btn-outline-secondary" type="submit">
-                                    <i class="bi bi-search"></i>
-                                    搜索
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                    <div class="col-md-6 text-end">
-                        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addCompanyModal">
-                            <i class="bi bi-plus-lg"></i>
-                            添加公司
-                        </button>
-                        <button type="button" class="btn btn-outline-success">
-                            <i class="bi bi-upload"></i>
-                            批量导入
-                        </button>
-                    </div>
-                </div>
-
-                <!-- 公司列表表格 -->
-                <div class="card shadow mb-4">
-                    <div class="card-header py-3">
-                        <h6 class="m-0 font-weight-bold text-primary">
-                            <i class="bi bi-list"></i>
-                            公司列表
-                        </h6>
-                    </div>
-                    <div class="card-body">
-                        <div class="table-responsive">
-                            <table class="table table-bordered table-hover">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>公司名称</th>
-                                        <th>注册资本</th>
-                                        <th>余额</th>
-                                        <th>创建时间</th>
-                                        <th>更新时间</th>
-                                        <th>操作</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <% if (companies && companies.length > 0) { %>
-                                        <% companies.forEach(company => { %>
-                                            <tr>
-                                                <td class="fw-bold"><%= company.name %></td>
-                                                <td>¥<%= Number(company.registered_capital).toLocaleString() %></td>
-                                                <td>
-                                                    <span class="<%= company.balance >= 0 ? 'text-success' : 'text-danger' %>">
-                                                        ¥<%= Number(company.balance).toLocaleString() %>
-                                                    </span>
-                                                </td>
-                                                <td>
-                                                    <span data-utc-time="<%= company.created_at %>"></span>
-                                                </td>
-                                                <td>
-                                                    <span data-utc-time="<%= company.updated_at %>"></span>
-                                                </td>
-                                                <td>
-                                                    <div class="btn-group" role="group">
-                                                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="editCompany(<%= company.id %>)">
-                                                            <i class="bi bi-pencil"></i>
-                                                            编辑
-                                                        </button>
-                                                        <button type="button" class="btn btn-sm btn-outline-info" onclick="viewShareholders(<%= company.id %>)">
-                                                            <i class="bi bi-people"></i>
-                                                            股东
-                                                        </button>
-                                                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteCompany(<%= company.id %>, '<%= company.name %>')">
-                                                            <i class="bi bi-trash"></i>
-                                                            删除
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        <% }) %>
-                                    <% } else { %>
-                                        <tr>
-                                            <td colspan="6" class="text-center text-muted py-4">
-                                                <i class="bi bi-building display-6 d-block mb-2"></i>
-                                                暂无公司数据
-                                            </td>
-                                        </tr>
-                                    <% } %>
-                                </tbody>
-                            </table>
+            <!-- 搜索和操作栏 -->
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <form method="GET" action="/finance/companies">
+                        <div class="input-group">
+                            <input type="text" name="keyword" class="form-control" placeholder="搜索公司名称..." value="<%= filters.keyword %>">
+                            <button class="btn btn-outline-secondary" type="submit">
+                                <i class="bi bi-search"></i>
+                                搜索
+                            </button>
                         </div>
-
-                        <!-- 分页 -->
-                        <% if (pagination.total > 1) { %>
-                            <nav aria-label="公司列表分页">
-                                <ul class="pagination justify-content-center">
-                                    <!-- 上一页 -->
-                                    <li class="page-item <%= pagination.current === 1 ? 'disabled' : '' %>">
-                                        <a class="page-link" href="?page=<%= pagination.current - 1 %>&keyword=<%= filters.keyword %>">
-                                            <i class="bi bi-chevron-left"></i>
-                                            上一页
-                                        </a>
-                                    </li>
-                                    
-                                    <!-- 页码 -->
-                                    <% for (let i = Math.max(1, pagination.current - 2); i <= Math.min(pagination.total, pagination.current + 2); i++) { %>
-                                        <li class="page-item <%= i === pagination.current ? 'active' : '' %>">
-                                            <a class="page-link" href="?page=<%= i %>&keyword=<%= filters.keyword %>">
-                                                <%= i %>
-                                            </a>
-                                        </li>
-                                    <% } %>
-                                    
-                                    <!-- 下一页 -->
-                                    <li class="page-item <%= pagination.current === pagination.total ? 'disabled' : '' %>">
-                                        <a class="page-link" href="?page=<%= pagination.current + 1 %>&keyword=<%= filters.keyword %>">
-                                            下一页
-                                            <i class="bi bi-chevron-right"></i>
-                                        </a>
-                                    </li>
-                                </ul>
-                            </nav>
-                        <% } %>
-                    </div>
+                    </form>
                 </div>
-            </main>
-        </div>
-    </div>
-
-    <!-- 添加公司模态框 -->
-    <div class="modal fade" id="addCompanyModal" tabindex="-1">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">
+                <div class="col-md-6 text-end">
+                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addCompanyModal">
                         <i class="bi bi-plus-lg"></i>
                         添加公司
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </button>
+                    <button type="button" class="btn btn-outline-success">
+                        <i class="bi bi-upload"></i>
+                        批量导入
+                    </button>
                 </div>
-                <form id="addCompanyForm">
-                    <div class="modal-body">
-                        <div class="mb-3">
-                            <label for="name" class="form-label">公司名称 <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" id="name" name="name" required>
-                        </div>
-                        <div class="mb-3">
-                            <label for="registered_capital" class="form-label">注册资本 (元)</label>
-                            <input type="number" class="form-control" id="registered_capital" name="registered_capital" step="0.01" min="0" value="0">
-                        </div>
-                        <div class="mb-3">
-                            <label for="balance" class="form-label">初始余额 (元)</label>
-                            <input type="number" class="form-control" id="balance" name="balance" step="0.01" value="0">
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                        <button type="submit" class="btn btn-primary">保存</button>
-                    </div>
-                </form>
             </div>
+
+            <!-- 公司列表表格 -->
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="bi bi-list"></i>
+                        公司列表
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>公司名称</th>
+                                    <th>注册资本</th>
+                                    <th>余额</th>
+                                    <th>创建时间</th>
+                                    <th>更新时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% if (companies && companies.length > 0) { %>
+                                    <% companies.forEach(company => { %>
+                                        <tr>
+                                            <td class="fw-bold"><%= company.name %></td>
+                                            <td>¥<%= Number(company.registered_capital).toLocaleString() %></td>
+                                            <td>
+                                                <span class="<%= company.balance >= 0 ? 'text-success' : 'text-danger' %>">
+                                                    ¥<%= Number(company.balance).toLocaleString() %>
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span data-utc-time="<%= company.created_at %>"></span>
+                                            </td>
+                                            <td>
+                                                <span data-utc-time="<%= company.updated_at %>"></span>
+                                            </td>
+                                            <td>
+                                                <div class="btn-group" role="group">
+                                                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="editCompany(<%= company.id %>)">
+                                                        <i class="bi bi-pencil"></i>
+                                                        编辑
+                                                    </button>
+                                                    <button type="button" class="btn btn-sm btn-outline-info" onclick="viewShareholders(<%= company.id %>)">
+                                                        <i class="bi bi-people"></i>
+                                                        股东
+                                                    </button>
+                                                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteCompany(<%= company.id %>, '<%= company.name %>')">
+                                                        <i class="bi bi-trash"></i>
+                                                        删除
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    <% }) %>
+                                <% } else { %>
+                                    <tr>
+                                        <td colspan="6" class="text-center text-muted py-4">
+                                            <i class="bi bi-building display-6 d-block mb-2"></i>
+                                            暂无公司数据
+                                        </td>
+                                    </tr>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- 分页 -->
+                    <% if (pagination.total > 1) { %>
+                        <nav aria-label="公司列表分页">
+                            <ul class="pagination justify-content-center">
+                                <!-- 上一页 -->
+                                <li class="page-item <%= pagination.current === 1 ? 'disabled' : '' %>">
+                                    <a class="page-link" href="?page=<%= pagination.current - 1 %>&keyword=<%= filters.keyword %>">
+                                        <i class="bi bi-chevron-left"></i>
+                                        上一页
+                                    </a>
+                                </li>
+                                
+                                <!-- 页码 -->
+                                <% for (let i = Math.max(1, pagination.current - 2); i <= Math.min(pagination.total, pagination.current + 2); i++) { %>
+                                    <li class="page-item <%= i === pagination.current ? 'active' : '' %>">
+                                        <a class="page-link" href="?page=<%= i %>&keyword=<%= filters.keyword %>">
+                                            <%= i %>
+                                        </a>
+                                    </li>
+                                <% } %>
+                                
+                                <!-- 下一页 -->
+                                <li class="page-item <%= pagination.current === pagination.total ? 'disabled' : '' %>">
+                                    <a class="page-link" href="?page=<%= pagination.current + 1 %>&keyword=<%= filters.keyword %>">
+                                        下一页
+                                        <i class="bi bi-chevron-right"></i>
+                                    </a>
+                                </li>
+                            </ul>
+                        </nav>
+                    <% } %>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<!-- 添加公司模态框 -->
+<div class="modal fade" id="addCompanyModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-plus-lg"></i>
+                    添加公司
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addCompanyForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">公司名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="name" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="registered_capital" class="form-label">注册资本 (元)</label>
+                        <input type="number" class="form-control" id="registered_capital" name="registered_capital" step="0.01" min="0" value="0">
+                    </div>
+                    <div class="mb-3">
+                        <label for="balance" class="form-label">初始余额 (元)</label>
+                        <input type="number" class="form-control" id="balance" name="balance" step="0.01" value="0">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
         </div>
     </div>
+</div>
 
-    <!-- 编辑公司模态框 -->
-    <div class="modal fade" id="editCompanyModal" tabindex="-1">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">
-                        <i class="bi bi-pencil"></i>
-                        编辑公司
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <form id="editCompanyForm">
-                    <div class="modal-body">
-                        <input type="hidden" id="edit_company_id" name="id">
-                        <div class="mb-3">
-                            <label for="edit_name" class="form-label">公司名称 <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" id="edit_name" name="name" required>
-                        </div>
-                        <div class="mb-3">
-                            <label for="edit_registered_capital" class="form-label">注册资本 (元)</label>
-                            <input type="number" class="form-control" id="edit_registered_capital" name="registered_capital" step="0.01" min="0">
-                        </div>
-                        <div class="mb-3">
-                            <label for="edit_balance" class="form-label">余额 (元)</label>
-                            <input type="number" class="form-control" id="edit_balance" name="balance" step="0.01">
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                        <button type="submit" class="btn btn-primary">保存更改</button>
-                    </div>
-                </form>
+<!-- 编辑公司模态框 -->
+<div class="modal fade" id="editCompanyModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-pencil"></i>
+                    编辑公司
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
+            <form id="editCompanyForm">
+                <div class="modal-body">
+                    <input type="hidden" id="edit_company_id" name="id">
+                    <div class="mb-3">
+                        <label for="edit_name" class="form-label">公司名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="edit_name" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="edit_registered_capital" class="form-label">注册资本 (元)</label>
+                        <input type="number" class="form-control" id="edit_registered_capital" name="registered_capital" step="0.01" min="0">
+                    </div>
+                    <div class="mb-3">
+                        <label for="edit_balance" class="form-label">余额 (元)</label>
+                        <input type="number" class="form-control" id="edit_balance" name="balance" step="0.01">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存更改</button>
+                </div>
+            </form>
         </div>
     </div>
+</div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-    <script>
-        // 添加公司
-        document.getElementById('addCompanyForm').addEventListener('submit', async function(e) {
-            e.preventDefault();
+<script>
+    // 添加公司
+    document.getElementById('addCompanyForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        const data = Object.fromEntries(formData);
+        
+        try {
+            const response = await fetch('/finance/api/companies', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data)
+            });
             
-            const formData = new FormData(this);
-            const data = Object.fromEntries(formData);
+            const result = await response.json();
             
-            try {
-                const response = await fetch('/finance/api/companies', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify(data)
+            if (result.success) {
+                Swal.fire({
+                    icon: 'success',
+                    title: '添加成功',
+                    text: result.message
+                }).then(() => {
+                    window.location.reload();
                 });
-                
-                const result = await response.json();
-                
-                if (result.success) {
-                    Swal.fire({
-                        icon: 'success',
-                        title: '添加成功',
-                        text: result.message
-                    }).then(() => {
-                        window.location.reload();
-                    });
-                } else {
-                    Swal.fire({
-                        icon: 'error',
-                        title: '添加失败',
-                        text: result.message
-                    });
-                }
-            } catch (error) {
-                console.error('添加公司失败:', error);
+            } else {
                 Swal.fire({
                     icon: 'error',
-                    title: '系统错误',
-                    text: '添加公司时发生错误，请重试'
+                    title: '添加失败',
+                    text: result.message
                 });
             }
+        } catch (error) {
+            console.error('添加公司失败:', error);
+            Swal.fire({
+                icon: 'error',
+                title: '系统错误',
+                text: '添加公司时发生错误，请重试'
+            });
+        }
+    });
+    
+    // 编辑公司
+    async function editCompany(id) {
+        try {
+            const response = await fetch(`/finance/api/companies/${id}`);
+            const result = await response.json();
+            
+            if (result.success) {
+                const company = result.data;
+                document.getElementById('edit_company_id').value = company.id;
+                document.getElementById('edit_name').value = company.name;
+                document.getElementById('edit_registered_capital').value = company.registered_capital;
+                document.getElementById('edit_balance').value = company.balance;
+                
+                new bootstrap.Modal(document.getElementById('editCompanyModal')).show();
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: '获取公司信息失败',
+                    text: result.message
+                });
+            }
+        } catch (error) {
+            console.error('获取公司信息失败:', error);
+            Swal.fire({
+                icon: 'error',
+                title: '系统错误',
+                text: '获取公司信息时发生错误'
+            });
+        }
+    }
+    
+    // 更新公司
+    document.getElementById('editCompanyForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        const data = Object.fromEntries(formData);
+        const id = data.id;
+        delete data.id;
+        
+        try {
+            const response = await fetch(`/finance/api/companies/${id}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data)
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                Swal.fire({
+                    icon: 'success',
+                    title: '更新成功',
+                    text: result.message
+                }).then(() => {
+                    window.location.reload();
+                });
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: '更新失败',
+                    text: result.message
+                });
+            }
+        } catch (error) {
+            console.error('更新公司失败:', error);
+            Swal.fire({
+                icon: 'error',
+                title: '系统错误',
+                text: '更新公司时发生错误，请重试'
+            });
+        }
+    });
+    
+    // 删除公司
+    async function deleteCompany(id, name) {
+        const result = await Swal.fire({
+            title: '确认删除',
+            text: `确定要删除公司 "${name}" 吗？此操作不可撤销！`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: '确定删除',
+            cancelButtonText: '取消',
+            confirmButtonColor: '#d33'
         });
         
-        // 编辑公司
-        async function editCompany(id) {
-            try {
-                const response = await fetch(`/finance/api/companies/${id}`);
-                const result = await response.json();
-                
-                if (result.success) {
-                    const company = result.data;
-                    document.getElementById('edit_company_id').value = company.id;
-                    document.getElementById('edit_name').value = company.name;
-                    document.getElementById('edit_registered_capital').value = company.registered_capital;
-                    document.getElementById('edit_balance').value = company.balance;
-                    
-                    new bootstrap.Modal(document.getElementById('editCompanyModal')).show();
-                } else {
-                    Swal.fire({
-                        icon: 'error',
-                        title: '获取公司信息失败',
-                        text: result.message
-                    });
-                }
-            } catch (error) {
-                console.error('获取公司信息失败:', error);
-                Swal.fire({
-                    icon: 'error',
-                    title: '系统错误',
-                    text: '获取公司信息时发生错误'
-                });
-            }
-        }
-        
-        // 更新公司
-        document.getElementById('editCompanyForm').addEventListener('submit', async function(e) {
-            e.preventDefault();
-            
-            const formData = new FormData(this);
-            const data = Object.fromEntries(formData);
-            const id = data.id;
-            delete data.id;
-            
+        if (result.isConfirmed) {
             try {
                 const response = await fetch(`/finance/api/companies/${id}`, {
-                    method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify(data)
+                    method: 'DELETE'
                 });
                 
                 const result = await response.json();
@@ -327,7 +359,7 @@
                 if (result.success) {
                     Swal.fire({
                         icon: 'success',
-                        title: '更新成功',
+                        title: '删除成功',
                         text: result.message
                     }).then(() => {
                         window.location.reload();
@@ -335,83 +367,37 @@
                 } else {
                     Swal.fire({
                         icon: 'error',
-                        title: '更新失败',
+                        title: '删除失败',
                         text: result.message
                     });
                 }
             } catch (error) {
-                console.error('更新公司失败:', error);
+                console.error('删除公司失败:', error);
                 Swal.fire({
                     icon: 'error',
                     title: '系统错误',
-                    text: '更新公司时发生错误，请重试'
+                    text: '删除公司时发生错误，请重试'
                 });
             }
-        });
-        
-        // 删除公司
-        async function deleteCompany(id, name) {
-            const result = await Swal.fire({
-                title: '确认删除',
-                text: `确定要删除公司 "${name}" 吗？此操作不可撤销！`,
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonText: '确定删除',
-                cancelButtonText: '取消',
-                confirmButtonColor: '#d33'
-            });
-            
-            if (result.isConfirmed) {
-                try {
-                    const response = await fetch(`/finance/api/companies/${id}`, {
-                        method: 'DELETE'
-                    });
-                    
-                    const result = await response.json();
-                    
-                    if (result.success) {
-                        Swal.fire({
-                            icon: 'success',
-                            title: '删除成功',
-                            text: result.message
-                        }).then(() => {
-                            window.location.reload();
-                        });
-                    } else {
-                        Swal.fire({
-                            icon: 'error',
-                            title: '删除失败',
-                            text: result.message
-                        });
-                    }
-                } catch (error) {
-                    console.error('删除公司失败:', error);
-                    Swal.fire({
-                        icon: 'error',
-                        title: '系统错误',
-                        text: '删除公司时发生错误，请重试'
-                    });
-                }
+        }
+    }
+    
+    // 查看股东
+    function viewShareholders(companyId) {
+        window.location.href = `/finance/shareholders?company_id=${companyId}`;
+    }
+    
+    // 时间转换
+    document.addEventListener('DOMContentLoaded', function() {
+        const timeElements = document.querySelectorAll('[data-utc-time]');
+        timeElements.forEach(element => {
+            const utcTime = element.getAttribute('data-utc-time');
+            if (utcTime) {
+                const utcDate = new Date(utcTime);
+                element.textContent = utcDate.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' });
             }
-        }
-        
-        // 查看股东
-        function viewShareholders(companyId) {
-            window.location.href = `/finance/shareholders?company_id=${companyId}`;
-        }
-        
-        // 时间转换
-        document.addEventListener('DOMContentLoaded', function() {
-            const timeElements = document.querySelectorAll('[data-utc-time]');
-            timeElements.forEach(element => {
-                const utcTime = element.getAttribute('data-utc-time');
-                if (utcTime) {
-                    const utcDate = new Date(utcTime);
-                    element.textContent = utcDate.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' });
-                }
-            });
         });
-    </script>
-</body>
+    });
+</script>
 
-</html> 
+<%- include('../partials/footer') %> 

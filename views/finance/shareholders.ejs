@@ -1,1 +1,427 @@
- 
+<%- include('../partials/header') %>
+
+<div class="container-fluid">
+    <div class="row">
+        <%- include('../partials/sidebar') %>
+
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+            <div class="pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2">
+                    <i class="bi bi-people text-primary"></i>
+                    股东管理
+                </h1>
+            </div>
+
+            <!-- 筛选和操作栏 -->
+            <div class="row mb-4">
+                <div class="col-md-4">
+                    <form method="GET" action="/finance/shareholders">
+                        <select name="company_id" class="form-select" onchange="this.form.submit()">
+                            <option value="">所有公司</option>
+                            <% if (companies && companies.length > 0) { %>
+                                <% companies.forEach(company => { %>
+                                    <option value="<%= company.id %>" <%= filters.company_id == company.id ? 'selected' : '' %>>
+                                        <%= company.name %>
+                                    </option>
+                                <% }) %>
+                            <% } %>
+                        </select>
+                        <input type="hidden" name="keyword" value="<%= filters.keyword %>">
+                    </form>
+                </div>
+                <div class="col-md-4">
+                    <form method="GET" action="/finance/shareholders">
+                        <div class="input-group">
+                            <input type="text" name="keyword" class="form-control" placeholder="搜索股东名称..." value="<%= filters.keyword %>">
+                            <input type="hidden" name="company_id" value="<%= filters.company_id %>">
+                            <button class="btn btn-outline-secondary" type="submit">
+                                <i class="bi bi-search"></i>
+                                搜索
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <div class="col-md-4 text-end">
+                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addShareholderModal">
+                        <i class="bi bi-plus-lg"></i>
+                        添加股东
+                    </button>
+                </div>
+            </div>
+
+            <!-- 股东列表表格 -->
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="bi bi-list"></i>
+                        股东列表
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>股东名称</th>
+                                    <th>所属公司</th>
+                                    <th>持股比例</th>
+                                    <th>已实缴金额</th>
+                                    <th>实缴比例</th>
+                                    <th>创建时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% if (shareholders && shareholders.length > 0) { %>
+                                    <% shareholders.forEach(shareholder => { %>
+                                        <tr>
+                                            <td class="fw-bold"><%= shareholder.name %></td>
+                                            <td><%= shareholder.company_name %></td>
+                                            <td>
+                                                <span class="badge bg-info">
+                                                    <%= Number(shareholder.percentage).toFixed(2) %>%
+                                                </span>
+                                            </td>
+                                            <td class="text-end">¥<%= Number(shareholder.paid_capital).toLocaleString() %></td>
+                                            <td>
+                                                <% 
+                                                    const shouldPay = (shareholder.registered_capital * shareholder.percentage / 100);
+                                                    const paidRatio = shouldPay > 0 ? (shareholder.paid_capital / shouldPay * 100) : 0;
+                                                %>
+                                                <div class="progress" style="height: 20px;">
+                                                    <div class="progress-bar <%= paidRatio >= 100 ? 'bg-success' : paidRatio >= 50 ? 'bg-warning' : 'bg-danger' %>" 
+                                                         style="width: <%= Math.min(paidRatio, 100) %>%">
+                                                        <%= paidRatio.toFixed(1) %>%
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span data-utc-time="<%= shareholder.created_at %>"></span>
+                                            </td>
+                                            <td>
+                                                <div class="btn-group" role="group">
+                                                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="editShareholder(<%= shareholder.id %>)">
+                                                        <i class="bi bi-pencil"></i>
+                                                        编辑
+                                                    </button>
+                                                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteShareholder(<%= shareholder.id %>, '<%= shareholder.name %>')">
+                                                        <i class="bi bi-trash"></i>
+                                                        删除
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    <% }) %>
+                                <% } else { %>
+                                    <tr>
+                                        <td colspan="7" class="text-center text-muted py-4">
+                                            <i class="bi bi-people display-6 d-block mb-2"></i>
+                                            暂无股东数据
+                                        </td>
+                                    </tr>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- 分页 -->
+                    <% if (pagination.total > 1) { %>
+                        <nav aria-label="股东列表分页">
+                            <ul class="pagination justify-content-center">
+                                <li class="page-item <%= pagination.current === 1 ? 'disabled' : '' %>">
+                                    <a class="page-link" href="?page=<%= pagination.current - 1 %>&company_id=<%= filters.company_id %>&keyword=<%= filters.keyword %>">
+                                        <i class="bi bi-chevron-left"></i>
+                                        上一页
+                                    </a>
+                                </li>
+                                
+                                <% for (let i = Math.max(1, pagination.current - 2); i <= Math.min(pagination.total, pagination.current + 2); i++) { %>
+                                    <li class="page-item <%= i === pagination.current ? 'active' : '' %>">
+                                        <a class="page-link" href="?page=<%= i %>&company_id=<%= filters.company_id %>&keyword=<%= filters.keyword %>">
+                                            <%= i %>
+                                        </a>
+                                    </li>
+                                <% } %>
+                                
+                                <li class="page-item <%= pagination.current === pagination.total ? 'disabled' : '' %>">
+                                    <a class="page-link" href="?page=<%= pagination.current + 1 %>&company_id=<%= filters.company_id %>&keyword=<%= filters.keyword %>">
+                                        下一页
+                                        <i class="bi bi-chevron-right"></i>
+                                    </a>
+                                </li>
+                            </ul>
+                        </nav>
+                    <% } %>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<!-- 添加股东模态框 -->
+<div class="modal fade" id="addShareholderModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-plus-lg"></i>
+                    添加股东
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addShareholderForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="company_id" class="form-label">所属公司 <span class="text-danger">*</span></label>
+                        <select class="form-select" id="company_id" name="company_id" required>
+                            <option value="">请选择公司</option>
+                            <% if (companies && companies.length > 0) { %>
+                                <% companies.forEach(company => { %>
+                                    <option value="<%= company.id %>">
+                                        <%= company.name %>
+                                    </option>
+                                <% }) %>
+                            <% } %>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="name" class="form-label">股东名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="name" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="percentage" class="form-label">持股比例 (%) <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="percentage" name="percentage" step="0.01" min="0" max="100" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="paid_capital" class="form-label">已实缴金额 (元)</label>
+                        <input type="number" class="form-control" id="paid_capital" name="paid_capital" step="0.01" min="0" value="0">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑股东模态框 -->
+<div class="modal fade" id="editShareholderModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-pencil"></i>
+                    编辑股东
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editShareholderForm">
+                <div class="modal-body">
+                    <input type="hidden" id="edit_shareholder_id" name="id">
+                    <div class="mb-3">
+                        <label for="edit_name" class="form-label">股东名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="edit_name" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="edit_percentage" class="form-label">持股比例 (%) <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="edit_percentage" name="percentage" step="0.01" min="0" max="100" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="edit_paid_capital" class="form-label">已实缴金额 (元)</label>
+                        <input type="number" class="form-control" id="edit_paid_capital" name="paid_capital" step="0.01" min="0">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存更改</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script>
+    // 添加股东
+    document.getElementById('addShareholderForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        const data = Object.fromEntries(formData);
+        
+        try {
+            const response = await fetch('/finance/api/shareholders', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data)
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                Swal.fire({
+                    icon: 'success',
+                    title: '添加成功',
+                    text: result.message
+                }).then(() => {
+                    window.location.reload();
+                });
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: '添加失败',
+                    text: result.message
+                });
+            }
+        } catch (error) {
+            console.error('添加股东失败:', error);
+            Swal.fire({
+                icon: 'error',
+                title: '系统错误',
+                text: '添加股东时发生错误，请重试'
+            });
+        }
+    });
+    
+    // 编辑股东
+    async function editShareholder(id) {
+        try {
+            const response = await fetch(`/finance/api/shareholders/${id}`);
+            const result = await response.json();
+            
+            if (result.success) {
+                const shareholder = result.data;
+                document.getElementById('edit_shareholder_id').value = shareholder.id;
+                document.getElementById('edit_name').value = shareholder.name;
+                document.getElementById('edit_percentage').value = shareholder.percentage;
+                document.getElementById('edit_paid_capital').value = shareholder.paid_capital;
+                
+                new bootstrap.Modal(document.getElementById('editShareholderModal')).show();
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: '获取股东信息失败',
+                    text: result.message
+                });
+            }
+        } catch (error) {
+            console.error('获取股东信息失败:', error);
+            Swal.fire({
+                icon: 'error',
+                title: '系统错误',
+                text: '获取股东信息时发生错误'
+            });
+        }
+    }
+    
+    // 更新股东
+    document.getElementById('editShareholderForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        const data = Object.fromEntries(formData);
+        const id = data.id;
+        delete data.id;
+        
+        try {
+            const response = await fetch(`/finance/api/shareholders/${id}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data)
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                Swal.fire({
+                    icon: 'success',
+                    title: '更新成功',
+                    text: result.message
+                }).then(() => {
+                    window.location.reload();
+                });
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: '更新失败',
+                    text: result.message
+                });
+            }
+        } catch (error) {
+            console.error('更新股东失败:', error);
+            Swal.fire({
+                icon: 'error',
+                title: '系统错误',
+                text: '更新股东时发生错误，请重试'
+            });
+        }
+    });
+    
+    // 删除股东
+    async function deleteShareholder(id, name) {
+        const result = await Swal.fire({
+            title: '确认删除',
+            text: `确定要删除股东 "${name}" 吗？此操作不可撤销！`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: '确定删除',
+            cancelButtonText: '取消',
+            confirmButtonColor: '#d33'
+        });
+        
+        if (result.isConfirmed) {
+            try {
+                const response = await fetch(`/finance/api/shareholders/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: '删除成功',
+                        text: result.message
+                    }).then(() => {
+                        window.location.reload();
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: '删除失败',
+                        text: result.message
+                    });
+                }
+            } catch (error) {
+                console.error('删除股东失败:', error);
+                Swal.fire({
+                    icon: 'error',
+                    title: '系统错误',
+                    text: '删除股东时发生错误，请重试'
+                });
+            }
+        }
+    }
+    
+    // 时间转换
+    document.addEventListener('DOMContentLoaded', function() {
+        const timeElements = document.querySelectorAll('[data-utc-time]');
+        timeElements.forEach(element => {
+            const utcTime = element.getAttribute('data-utc-time');
+            if (utcTime) {
+                const utcDate = new Date(utcTime);
+                element.textContent = utcDate.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' });
+            }
+        });
+    });
+</script>
+
+<%- include('../partials/footer') %> 
