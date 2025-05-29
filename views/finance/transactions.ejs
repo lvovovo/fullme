@@ -242,18 +242,30 @@
 
                     <!-- 实缴金字段 -->
                     <div id="capitalFields" style="display: none;">
-                        <div class="mb-3">
-                            <label for="shareholder_id" class="form-label">股东 <span class="text-danger">*</span></label>
-                            <select class="form-select" id="shareholder_id" name="shareholder_id">
-                                <option value="">请选择股东</option>
-                                <% if (shareholders && shareholders.length > 0) { %>
-                                    <% shareholders.forEach(shareholder => { %>
-                                        <option value="<%= shareholder.id %>" data-company="<%= shareholder.company_name %>">
-                                            <%= shareholder.name %> (<%= shareholder.company_name %>)
-                                        </option>
-                                    <% }) %>
-                                <% } %>
-                            </select>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="capital_company_id" class="form-label">实缴公司 <span class="text-danger">*</span></label>
+                                    <select class="form-select" id="capital_company_id" name="capital_company_id" onchange="loadShareholders()">
+                                        <option value="">请选择实缴公司</option>
+                                        <% if (companies && companies.length > 0) { %>
+                                            <% companies.forEach(company => { %>
+                                                <option value="<%= company.id %>">
+                                                    <%= company.name %>
+                                                </option>
+                                            <% }) %>
+                                        <% } %>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="shareholder_id" class="form-label">股东 <span class="text-danger">*</span></label>
+                                    <select class="form-select" id="shareholder_id" name="shareholder_id" disabled>
+                                        <option value="">请先选择实缴公司</option>
+                                    </select>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -356,18 +368,63 @@
         companyFields.style.display = 'none';
         
         // 清除必填属性
+        document.getElementById('capital_company_id').required = false;
         document.getElementById('shareholder_id').required = false;
         document.getElementById('from_id').required = false;
         document.getElementById('to_id').required = false;
         
+        // 重置股东下拉菜单
+        const shareholderSelect = document.getElementById('shareholder_id');
+        shareholderSelect.innerHTML = '<option value="">请先选择实缴公司</option>';
+        shareholderSelect.disabled = true;
+        
         // 根据交易类型显示相应字段
         if (transactionType === 'capital') {
             capitalFields.style.display = 'block';
+            document.getElementById('capital_company_id').required = true;
             document.getElementById('shareholder_id').required = true;
         } else if (transactionType === 'intercompany' || transactionType === 'payable') {
             companyFields.style.display = 'block';
             document.getElementById('from_id').required = true;
             document.getElementById('to_id').required = true;
+        }
+    }
+    
+    // 加载指定公司的股东列表
+    async function loadShareholders() {
+        const companyId = document.getElementById('capital_company_id').value;
+        const shareholderSelect = document.getElementById('shareholder_id');
+        
+        if (!companyId) {
+            shareholderSelect.innerHTML = '<option value="">请先选择实缴公司</option>';
+            shareholderSelect.disabled = true;
+            return;
+        }
+        
+        try {
+            shareholderSelect.innerHTML = '<option value="">加载中...</option>';
+            shareholderSelect.disabled = true;
+            
+            const response = await fetch(`/finance/api/companies/${companyId}/shareholders`);
+            const result = await response.json();
+            
+            if (result.success && result.data.length > 0) {
+                shareholderSelect.innerHTML = '<option value="">请选择股东</option>';
+                result.data.forEach(shareholder => {
+                    const option = document.createElement('option');
+                    option.value = shareholder.id;
+                    option.textContent = `${shareholder.name} (持股${shareholder.shareholding_ratio}%)`;
+                    shareholderSelect.appendChild(option);
+                });
+                shareholderSelect.disabled = false;
+            } else {
+                shareholderSelect.innerHTML = '<option value="">该公司暂无股东</option>';
+                shareholderSelect.disabled = true;
+            }
+        } catch (error) {
+            console.error('加载股东列表失败:', error);
+            shareholderSelect.innerHTML = '<option value="">加载失败，请重试</option>';
+            shareholderSelect.disabled = true;
         }
     }
 
@@ -382,8 +439,11 @@
         if (data.transaction_type === 'capital') {
             delete data.from_id;
             delete data.to_id;
+            // 将实缴公司ID设置为目标公司ID，用于更新公司余额
+            data.to_id = data.capital_company_id;
         } else {
             delete data.shareholder_id;
+            delete data.capital_company_id;
         }
         
         try {
