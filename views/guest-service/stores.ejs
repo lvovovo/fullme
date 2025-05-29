@@ -1,0 +1,243 @@
+<%- include('../partials/header') %>
+
+<div class="container-fluid">
+    <div class="row">
+        <%- include('../partials/sidebar') %>
+        
+        <div class="col-md-9 col-lg-10 px-4 main-content">
+            <!-- 页面标题 -->
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2">
+                    <i class="fas fa-building me-2"></i>
+                    门店管理
+                </h1>
+                <div class="btn-toolbar mb-2 mb-md-0">
+                    <div class="btn-group me-2">
+                        <button type="button" class="btn btn-primary" onclick="showAddStoreModal()">
+                            <i class="fas fa-plus"></i> 添加门店
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 门店列表 -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">门店列表</h5>
+                </div>
+                <div class="card-body">
+                    <% if (stores && stores.length > 0) { %>
+                    <div class="table-responsive">
+                        <table class="table table-hover sortable">
+                            <thead>
+                                <tr>
+                                    <th data-sort="text">门店名称</th>
+                                    <th data-sort="number">房间数</th>
+                                    <th data-sort="number">可用</th>
+                                    <th data-sort="number">已入住</th>
+                                    <th data-sort="number">维护中</th>
+                                    <th data-sort="date">创建时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% stores.forEach(function(store) { %>
+                                <tr>
+                                    <td>
+                                        <strong><%= store.name %></strong>
+                                    </td>
+                                    <td><%= store.room_count || 0 %></td>
+                                    <td><span class="badge bg-success"><%= store.available_rooms || 0 %></span></td>
+                                    <td><span class="badge bg-danger"><%= store.occupied_rooms || 0 %></span></td>
+                                    <td><span class="badge bg-warning"><%= store.maintenance_rooms || 0 %></span></td>
+                                    <td><%= new Date(store.created_at).toLocaleDateString('zh-CN', {timeZone: 'Asia/Shanghai'}) %></td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm">
+                                            <button class="btn btn-outline-primary" onclick="editStore(<%= store.id %>, '<%= store.name %>')">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                            <button class="btn btn-outline-danger" onclick="deleteStore(<%= store.id %>, '<%= store.name %>')">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <% }); %>
+                            </tbody>
+                        </table>
+                    </div>
+                    <% } else { %>
+                    <div class="text-center py-4">
+                        <i class="fas fa-building fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">暂无门店数据</h5>
+                        <p class="text-muted">开始添加您的第一个门店</p>
+                        <button class="btn btn-primary" onclick="showAddStoreModal()">
+                            <i class="fas fa-plus me-1"></i>添加门店
+                        </button>
+                    </div>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 添加门店模态框 -->
+<div class="modal fade" id="addStoreModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">添加门店</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addStoreForm">
+                    <div class="mb-3">
+                        <label for="storeName" class="form-label">门店名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="storeName" name="name" required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="submitAddStore()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑门店模态框 -->
+<div class="modal fade" id="editStoreModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">编辑门店</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editStoreForm">
+                    <input type="hidden" id="editStoreId">
+                    <div class="mb-3">
+                        <label for="editStoreName" class="form-label">门店名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="editStoreName" name="name" required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="submitEditStore()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 显示添加门店模态框
+    function showAddStoreModal() {
+        document.getElementById('addStoreForm').reset();
+        new bootstrap.Modal(document.getElementById('addStoreModal')).show();
+    }
+    
+    // 提交添加门店
+    function submitAddStore() {
+        const form = document.getElementById('addStoreForm');
+        const formData = new FormData(form);
+        
+        if (!formData.get('name').trim()) {
+            Utils.showError('请填写门店名称');
+            return;
+        }
+        
+        fetch('/guest-service/stores', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                name: formData.get('name')
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                Utils.showSuccess('门店添加成功');
+                bootstrap.Modal.getInstance(document.getElementById('addStoreModal')).hide();
+                setTimeout(() => location.reload(), 1500);
+            } else {
+                Utils.showError(data.message || '添加失败');
+            }
+        })
+        .catch(error => {
+            console.error('添加门店失败:', error);
+            Utils.showError('网络错误，请稍后重试');
+        });
+    }
+    
+    // 编辑门店
+    function editStore(id, name) {
+        document.getElementById('editStoreId').value = id;
+        document.getElementById('editStoreName').value = name;
+        
+        new bootstrap.Modal(document.getElementById('editStoreModal')).show();
+    }
+    
+    // 提交编辑门店
+    function submitEditStore() {
+        const form = document.getElementById('editStoreForm');
+        const id = document.getElementById('editStoreId').value;
+        const formData = new FormData(form);
+        
+        if (!formData.get('name').trim()) {
+            Utils.showError('请填写门店名称');
+            return;
+        }
+        
+        fetch(`/guest-service/stores/${id}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                name: formData.get('name')
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                Utils.showSuccess('门店更新成功');
+                bootstrap.Modal.getInstance(document.getElementById('editStoreModal')).hide();
+                setTimeout(() => location.reload(), 1500);
+            } else {
+                Utils.showError(data.message || '更新失败');
+            }
+        })
+        .catch(error => {
+            console.error('更新门店失败:', error);
+            Utils.showError('网络错误，请稍后重试');
+        });
+    }
+    
+    // 删除门店
+    function deleteStore(id, name) {
+        Utils.confirm(`确定要删除门店"${name}"吗？此操作不可撤销。`, function() {
+            fetch(`/guest-service/stores/${id}`, {
+                method: 'DELETE'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    Utils.showSuccess('门店删除成功');
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    Utils.showError(data.message || '删除失败');
+                }
+            })
+            .catch(error => {
+                console.error('删除门店失败:', error);
+                Utils.showError('网络错误，请稍后重试');
+            });
+        });
+    }
+</script>
+
+<%- include('../partials/footer') %> 

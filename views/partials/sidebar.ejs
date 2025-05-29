@@ -1,0 +1,75 @@
+<% if (isAuthenticated) { %>
+<div class="col-md-3 col-lg-2 px-0">
+    <div class="sidebar">
+        <div class="py-3">
+            <nav class="nav flex-column">
+                <!-- 仪表板 -->
+                <a href="/dashboard" class="nav-link <%= currentPage === 'dashboard' ? 'active' : '' %>">
+                    <i class="fas fa-tachometer-alt"></i>
+                    仪表板
+                </a>
+                
+                <!-- 客房服务管理 -->
+                <div class="nav-link-section mt-3">
+                    <small class="text-light opacity-75 px-3 mb-2 d-block">客房服务</small>
+                    
+                    <a href="/guest-service/stores" class="nav-link <%= currentPage === 'guest-service-stores' ? 'active' : '' %>">
+                        <i class="fas fa-building"></i>
+                        门店管理
+                    </a>
+                    
+                    <a href="/guest-service/rooms" class="nav-link <%= currentPage === 'guest-service-rooms' ? 'active' : '' %>">
+                        <i class="fas fa-bed"></i>
+                        房间管理
+                    </a>
+                    
+                    <a href="/guest-service/feedback" class="nav-link <%= currentPage === 'guest-service-feedback' ? 'active' : '' %>">
+                        <i class="fas fa-comments"></i>
+                        反馈管理
+                        <% if (typeof pendingCount !== 'undefined' && pendingCount > 0) { %>
+                            <span class="badge bg-warning text-dark ms-2"><%= pendingCount %></span>
+                        <% } %>
+                    </a>
+                </div>
+                
+                <!-- 系统管理 -->
+                <% if (user && user.role === 'admin') { %>
+                <div class="nav-link-section mt-3">
+                    <small class="text-light opacity-75 px-3 mb-2 d-block">系统管理</small>
+                    
+                    <a href="/admin/users" class="nav-link <%= currentPage === 'admin-users' ? 'active' : '' %>">
+                        <i class="fas fa-users"></i>
+                        用户管理
+                    </a>
+                    
+                    <a href="/admin/settings" class="nav-link <%= currentPage === 'admin-settings' ? 'active' : '' %>">
+                        <i class="fas fa-cog"></i>
+                        系统设置
+                    </a>
+                    
+                    <a href="/admin/logs" class="nav-link <%= currentPage === 'admin-logs' ? 'active' : '' %>">
+                        <i class="fas fa-file-alt"></i>
+                        操作日志
+                    </a>
+                </div>
+                <% } %>
+                
+                <!-- 帮助 -->
+                <div class="nav-link-section mt-3">
+                    <small class="text-light opacity-75 px-3 mb-2 d-block">帮助</small>
+                    
+                    <a href="/help/manual" class="nav-link">
+                        <i class="fas fa-book"></i>
+                        使用手册
+                    </a>
+                    
+                    <a href="/help/about" class="nav-link">
+                        <i class="fas fa-info-circle"></i>
+                        关于系统
+                    </a>
+                </div>
+            </nav>
+        </div>
+    </div>
+</div>
+<% } %> 

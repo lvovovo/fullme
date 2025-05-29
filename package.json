@@ -1,0 +1,31 @@
+{
+  "name": "fumi-guest-service-mvp",
+  "version": "1.0.0",
+  "description": "富米内部系统 - 客房服务MVP",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "nodemon app.js",
+    "init-db": "node sql/init-sqlite.js"
+  },
+  "keywords": ["hotel", "guest-service", "feedback", "qrcode"],
+  "author": "Fumi Team",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "express-session": "^1.17.3",
+    "ejs": "^3.1.9",
+    "bcryptjs": "^2.4.3",
+    "sqlite3": "^5.1.6",
+    "mysql2": "^3.6.5",
+    "multer": "^2.0.0-rc.4",
+    "qrcode": "^1.5.3",
+    "uuid": "^9.0.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  }
+} 

@@ -1,0 +1,463 @@
+<%- include('../partials/header') %>
+
+<div class="container-fluid">
+    <div class="row">
+        <%- include('../partials/sidebar') %>
+        
+        <div class="col-md-9 col-lg-10 px-4 main-content">
+            <!-- 页面标题 -->
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2">
+                    <i class="fas fa-comments me-2"></i>
+                    反馈管理
+                </h1>
+                <div class="btn-toolbar mb-2 mb-md-0">
+                    <div class="btn-group me-2">
+                        <button type="button" class="btn btn-outline-info" onclick="batchProcess()">
+                            <i class="fas fa-tasks"></i> 批量处理
+                        </button>
+                        <button type="button" class="btn btn-outline-danger" onclick="batchDelete()">
+                            <i class="fas fa-trash"></i> 批量删除
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 筛选器 -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <form method="GET" class="row g-3">
+                        <div class="col-md-3">
+                            <label for="storeFilter" class="form-label">门店筛选</label>
+                            <select class="form-select" id="storeFilter" name="store_id">
+                                <option value="">全部门店</option>
+                                <% stores.forEach(function(store) { %>
+                                <option value="<%= store.id %>" <%= filters.store_id == store.id ? 'selected' : '' %>>
+                                    <%= store.name %>
+                                </option>
+                                <% }); %>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="statusFilter" class="form-label">状态筛选</label>
+                            <select class="form-select" id="statusFilter" name="status">
+                                <option value="">全部状态</option>
+                                <option value="received" <%= filters.status === 'received' ? 'selected' : '' %>>已接收</option>
+                                <option value="processing" <%= filters.status === 'processing' ? 'selected' : '' %>>处理中</option>
+                                <option value="completed" <%= filters.status === 'completed' ? 'selected' : '' %>>已完成</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="keyword" class="form-label">关键词搜索</label>
+                            <input type="text" class="form-control" id="keyword" name="keyword" value="<%= filters.keyword || '' %>" placeholder="搜索反馈内容或房间号">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">&nbsp;</label>
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-outline-secondary">
+                                    <i class="fas fa-search"></i> 搜索
+                                </button>
+                                <a href="/guest-service/feedback" class="btn btn-outline-secondary">
+                                    <i class="fas fa-times"></i> 清除
+                                </a>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- 反馈列表 -->
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">反馈列表</h5>
+                    <% if (pagination && pagination.totalItems > 0) { %>
+                    <small class="text-muted">
+                        共 <%= pagination.totalItems %> 条反馈，第 <%= pagination.current %> / <%= pagination.total %> 页
+                    </small>
+                    <% } %>
+                </div>
+                <div class="card-body">
+                    <% if (feedback && feedback.length > 0) { %>
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th><input type="checkbox" id="selectAll"></th>
+                                    <th>门店</th>
+                                    <th>房间号</th>
+                                    <th>反馈内容</th>
+                                    <th>联系方式</th>
+                                    <th>状态</th>
+                                    <th>提交时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% feedback.forEach(function(item) { %>
+                                <tr>
+                                    <td><input type="checkbox" class="feedback-checkbox" value="<%= item.id %>"></td>
+                                    <td><%= item.store_name %></td>
+                                    <td><strong><%= item.room_number %></strong></td>
+                                    <td>
+                                        <div class="feedback-content clickable" onclick="viewFeedback('<%= item.id %>')" style="cursor: pointer;">
+                                            <%= item.content.length > 50 ? item.content.substring(0, 50) + '...' : item.content %>
+                                        </div>
+                                        <% if (item.image_path) { %>
+                                        <small class="text-info">
+                                            <i class="fas fa-image"></i> 包含图片
+                                        </small>
+                                        <% } %>
+                                    </td>
+                                    <td><%= item.contact || '-' %></td>
+                                    <td>
+                                        <span class="status-badge status-<%= item.status %>">
+                                            <%= item.status === 'received' ? '已接收' : 
+                                                item.status === 'processing' ? '处理中' : '已完成' %>
+                                        </span>
+                                    </td>
+                                    <td><%
+                                        const date = new Date(item.created_at);
+                                        const chinaTime = new Date(date.getTime() + (8 * 60 * 60 * 1000));
+                                    %><%= chinaTime.toLocaleString('zh-CN') %></td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm">
+                                            <button class="btn btn-outline-info" onclick="viewFeedback('<%= item.id %>')">
+                                                <i class="fas fa-eye"></i>
+                                            </button>
+                                            <% if (item.status !== 'completed') { %>
+                                            <button class="btn btn-outline-success" onclick="updateStatus('<%= item.id %>', 'processing')">
+                                                <i class="fas fa-play"></i>
+                                            </button>
+                                            <button class="btn btn-outline-primary" onclick="updateStatus('<%= item.id %>', 'completed')">
+                                                <i class="fas fa-check"></i>
+                                            </button>
+                                            <% } %>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <% }); %>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- 分页 -->
+                    <% if (pagination && pagination.total > 1) { %>
+                    <nav aria-label="分页导航">
+                        <ul class="pagination justify-content-center">
+                            <% if (pagination.current > 1) { %>
+                            <li class="page-item">
+                                <a class="page-link" href="?page=<%= pagination.current - 1 %>&store_id=<%= filters.store_id || '' %>&status=<%= filters.status || '' %>&keyword=<%= filters.keyword || '' %>">上一页</a>
+                            </li>
+                            <% } %>
+                            
+                            <% for (let i = Math.max(1, pagination.current - 2); i <= Math.min(pagination.total, pagination.current + 2); i++) { %>
+                            <li class="page-item <%= i === pagination.current ? 'active' : '' %>">
+                                <a class="page-link" href="?page=<%= i %>&store_id=<%= filters.store_id || '' %>&status=<%= filters.status || '' %>&keyword=<%= filters.keyword || '' %>"><%= i %></a>
+                            </li>
+                            <% } %>
+                            
+                            <% if (pagination.current < pagination.total) { %>
+                            <li class="page-item">
+                                <a class="page-link" href="?page=<%= pagination.current + 1 %>&store_id=<%= filters.store_id || '' %>&status=<%= filters.status || '' %>&keyword=<%= filters.keyword || '' %>">下一页</a>
+                            </li>
+                            <% } %>
+                        </ul>
+                    </nav>
+                    <% } %>
+                    <% } else { %>
+                    <div class="text-center py-4">
+                        <i class="fas fa-comments fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">暂无反馈数据</h5>
+                        <p class="text-muted">还没有收到客人反馈</p>
+                    </div>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 反馈详情模态框 -->
+<div class="modal fade" id="feedbackDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">反馈详情</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="feedbackDetailContent">
+                    <!-- 内容将通过JavaScript填充 -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-warning" onclick="updateStatusFromModal('processing')" id="statusProcessingBtn">
+                    <i class="fas fa-play"></i> 标记为处理中
+                </button>
+                <button type="button" class="btn btn-success" onclick="updateStatusFromModal('completed')" id="statusCompletedBtn">
+                    <i class="fas fa-check"></i> 标记为已完成
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 批量处理模态框 -->
+<div class="modal fade" id="batchProcessModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">批量处理</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>选择要批量处理的状态：</p>
+                <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-warning" onclick="batchUpdateStatus('processing')">
+                        <i class="fas fa-play"></i> 标记为处理中
+                    </button>
+                    <button type="button" class="btn btn-success" onclick="batchUpdateStatus('completed')">
+                        <i class="fas fa-check"></i> 标记为已完成
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentFeedbackId = null;
+    let currentFeedbackStatus = null;
+    
+    // 全选功能
+    document.getElementById('selectAll').addEventListener('change', function() {
+        const checkboxes = document.querySelectorAll('.feedback-checkbox');
+        checkboxes.forEach(cb => cb.checked = this.checked);
+    });
+    
+    // 查看反馈详情
+    function viewFeedback(feedbackId) {
+        currentFeedbackId = feedbackId;
+        
+        // 从服务器获取详细信息
+        fetch(`/guest-service/feedback/${feedbackId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const feedback = data.data;
+                currentFeedbackStatus = feedback.status;
+                
+                const content = `
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>基本信息</h6>
+                            <p><strong>门店：</strong> ${feedback.store_name}</p>
+                            <p><strong>房间号：</strong> ${feedback.room_number}</p>
+                            <p><strong>联系方式：</strong> ${feedback.contact || '未提供'}</p>
+                            <p><strong>提交时间：</strong> ${(() => {
+                                const date = new Date(feedback.created_at);
+                                const chinaTime = new Date(date.getTime() + (8 * 60 * 60 * 1000));
+                                return chinaTime.toLocaleString('zh-CN');
+                            })()}</p>
+                            <p><strong>当前状态：</strong> 
+                                <span class="status-badge status-${feedback.status}">
+                                    ${feedback.status === 'received' ? '已接收' : 
+                                      feedback.status === 'processing' ? '处理中' : '已完成'}
+                                </span>
+                            </p>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>反馈内容</h6>
+                            <div class="border rounded p-3 bg-light mb-3">
+                                <p class="mb-0">${feedback.content}</p>
+                            </div>
+                            ${feedback.image_path ? `
+                                <h6>附件图片</h6>
+                                <div class="text-center">
+                                    <img src="${feedback.image_path}" alt="反馈图片" class="img-fluid rounded shadow" 
+                                         style="max-width: 100%; max-height: 400px; cursor: pointer;" 
+                                         onclick="showImageModal('${feedback.image_path}')">
+                                    <p class="small text-muted mt-2">点击查看大图</p>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+                
+                document.getElementById('feedbackDetailContent').innerHTML = content;
+                
+                // 根据状态显示/隐藏按钮
+                document.getElementById('statusProcessingBtn').style.display = 
+                    feedback.status === 'completed' ? 'none' : 'inline-block';
+                document.getElementById('statusCompletedBtn').style.display = 
+                    feedback.status === 'completed' ? 'none' : 'inline-block';
+                
+                new bootstrap.Modal(document.getElementById('feedbackDetailModal')).show();
+            } else {
+                Utils.showError('获取反馈详情失败');
+            }
+        })
+        .catch(error => {
+            console.error('获取反馈详情失败:', error);
+            Utils.showError('网络错误，请稍后重试');
+        });
+    }
+    
+    // 显示图片大图
+    function showImageModal(imageSrc) {
+        Swal.fire({
+            imageUrl: imageSrc,
+            imageWidth: 800,
+            imageHeight: 600,
+            imageAlt: '反馈图片',
+            showConfirmButton: false,
+            showCloseButton: true,
+            customClass: {
+                image: 'img-fluid'
+            }
+        });
+    }
+    
+    // 更新单个反馈状态
+    function updateStatus(feedbackId, status) {
+        fetch(`/guest-service/feedback/${feedbackId}/status`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ status })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                Utils.showSuccess('状态更新成功');
+                setTimeout(() => location.reload(), 1500);
+            } else {
+                Utils.showError(data.message || '更新失败');
+            }
+        })
+        .catch(error => {
+            console.error('更新状态失败:', error);
+            Utils.showError('网络错误，请稍后重试');
+        });
+    }
+    
+    // 从模态框更新状态
+    function updateStatusFromModal(status) {
+        if (currentFeedbackId) {
+            updateStatus(currentFeedbackId, status);
+            bootstrap.Modal.getInstance(document.getElementById('feedbackDetailModal')).hide();
+        }
+    }
+    
+    // 显示批量处理模态框
+    function batchProcess() {
+        const selected = document.querySelectorAll('.feedback-checkbox:checked');
+        if (selected.length === 0) {
+            Utils.showError('请选择要处理的反馈');
+            return;
+        }
+        
+        new bootstrap.Modal(document.getElementById('batchProcessModal')).show();
+    }
+    
+    // 批量更新状态
+    function batchUpdateStatus(status) {
+        const selected = Array.from(document.querySelectorAll('.feedback-checkbox:checked')).map(cb => cb.value);
+        
+        if (selected.length === 0) {
+            Utils.showError('请选择要处理的反馈');
+            return;
+        }
+        
+        fetch('/guest-service/feedback/batch-status', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ feedbackIds: selected, status })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                Utils.showSuccess(data.message || '批量更新成功');
+                bootstrap.Modal.getInstance(document.getElementById('batchProcessModal')).hide();
+                setTimeout(() => location.reload(), 1500);
+            } else {
+                Utils.showError(data.message || '批量更新失败');
+            }
+        })
+        .catch(error => {
+            console.error('批量更新失败:', error);
+            Utils.showError('网络错误，请稍后重试');
+        });
+    }
+    
+    // 批量删除
+    function batchDelete() {
+        const selected = Array.from(document.querySelectorAll('.feedback-checkbox:checked')).map(cb => cb.value);
+        
+        if (selected.length === 0) {
+            Utils.showError('请选择要删除的反馈');
+            return;
+        }
+        
+        Utils.confirm(`确定要删除选中的 ${selected.length} 条反馈吗？此操作不可撤销。`, function() {
+            fetch('/guest-service/feedback/batch-delete', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ feedbackIds: selected })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    Utils.showSuccess(`成功删除 ${selected.length} 条反馈`);
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    Utils.showError(data.message || '批量删除失败');
+                }
+            })
+            .catch(error => {
+                console.error('批量删除失败:', error);
+                Utils.showError('网络错误，请稍后重试');
+            });
+        });
+    }
+</script>
+
+<style>
+    .feedback-content.clickable:hover {
+        color: #0d6efd;
+        text-decoration: underline;
+    }
+    
+    .status-badge {
+        padding: 0.25rem 0.5rem;
+        border-radius: 0.25rem;
+        font-size: 0.75rem;
+        font-weight: 500;
+    }
+    
+    .status-received {
+        background-color: #d1ecf1;
+        color: #0c5460;
+    }
+    
+    .status-processing {
+        background-color: #fff3cd;
+        color: #856404;
+    }
+    
+    .status-completed {
+        background-color: #d4edda;
+        color: #155724;
+    }
+</style>
+
+<%- include('../partials/footer') %> 

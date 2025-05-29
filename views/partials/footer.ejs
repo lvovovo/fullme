@@ -1,0 +1,216 @@
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- jQuery -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <script>
+        // 全局工具函数
+        const Utils = {
+            // 显示成功提示
+            showSuccess: function(message) {
+                Swal.fire({
+                    icon: 'success',
+                    title: '成功',
+                    text: message,
+                    timer: 3000,
+                    showConfirmButton: false
+                });
+            },
+            
+            // 显示错误提示
+            showError: function(message) {
+                Swal.fire({
+                    icon: 'error',
+                    title: '错误',
+                    text: message
+                });
+            },
+            
+            // 显示确认对话框
+            confirm: function(message, callback) {
+                Swal.fire({
+                    title: '确认操作',
+                    text: message,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: '确认',
+                    cancelButtonText: '取消',
+                    confirmButtonColor: '#667eea',
+                    cancelButtonColor: '#6c757d'
+                }).then((result) => {
+                    if (result.isConfirmed && callback) {
+                        callback();
+                    }
+                });
+            },
+            
+            // 显示加载状态
+            showLoading: function(element) {
+                if (element) {
+                    const original = element.innerHTML;
+                    element.innerHTML = '<span class="loading"></span> 处理中...';
+                    element.disabled = true;
+                    element.dataset.original = original;
+                }
+            },
+            
+            // 隐藏加载状态
+            hideLoading: function(element) {
+                if (element && element.dataset.original) {
+                    element.innerHTML = element.dataset.original;
+                    element.disabled = false;
+                    delete element.dataset.original;
+                }
+            },
+            
+            // 格式化日期
+            formatDate: function(dateString) {
+                const date = new Date(dateString);
+                return date.toLocaleString('zh-CN', {
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            },
+            
+            // 获取状态显示文本
+            getStatusText: function(status, type = 'room') {
+                const statusMap = {
+                    room: {
+                        'available': '可用',
+                        'occupied': '已入住',
+                        'maintenance': '维护中'
+                    },
+                    feedback: {
+                        'received': '已接收',
+                        'processing': '处理中',
+                        'completed': '已完成'
+                    }
+                };
+                return statusMap[type][status] || status;
+            }
+        };
+        
+        // 修改密码功能
+        function changePassword() {
+            Swal.fire({
+                title: '修改密码',
+                html: `
+                    <form id="changePasswordForm">
+                        <div class="mb-3">
+                            <input type="password" class="form-control" id="currentPassword" placeholder="当前密码" required>
+                        </div>
+                        <div class="mb-3">
+                            <input type="password" class="form-control" id="newPassword" placeholder="新密码" required minlength="6">
+                        </div>
+                        <div class="mb-3">
+                            <input type="password" class="form-control" id="confirmPassword" placeholder="确认新密码" required>
+                        </div>
+                    </form>
+                `,
+                confirmButtonText: '修改',
+                cancelButtonText: '取消',
+                showCancelButton: true,
+                confirmButtonColor: '#667eea',
+                preConfirm: () => {
+                    const currentPassword = $('#currentPassword').val();
+                    const newPassword = $('#newPassword').val();
+                    const confirmPassword = $('#confirmPassword').val();
+                    
+                    if (!currentPassword || !newPassword || !confirmPassword) {
+                        Swal.showValidationMessage('请填写所有字段');
+                        return false;
+                    }
+                    
+                    if (newPassword !== confirmPassword) {
+                        Swal.showValidationMessage('新密码确认不匹配');
+                        return false;
+                    }
+                    
+                    if (newPassword.length < 6) {
+                        Swal.showValidationMessage('新密码至少需要6个字符');
+                        return false;
+                    }
+                    
+                    return { currentPassword, newPassword, confirmPassword };
+                }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.ajax({
+                        url: '/auth/change-password',
+                        method: 'POST',
+                        data: result.value,
+                        success: function(response) {
+                            if (response.success) {
+                                Utils.showSuccess('密码修改成功');
+                            } else {
+                                Utils.showError(response.message || '密码修改失败');
+                            }
+                        },
+                        error: function(xhr) {
+                            const response = xhr.responseJSON || {};
+                            Utils.showError(response.message || '密码修改失败');
+                        }
+                    });
+                }
+            });
+        }
+        
+        // 页面加载完成后的初始化
+        $(document).ready(function() {
+            // 自动隐藏alert消息
+            setTimeout(function() {
+                $('.alert').fadeOut();
+            }, 5000);
+            
+            // 表格排序功能
+            $('table.sortable th[data-sort]').click(function() {
+                const table = $(this).parents('table');
+                const index = $(this).index();
+                const type = $(this).data('sort');
+                const tbody = table.find('tbody');
+                const rows = tbody.find('tr').toArray();
+                
+                const isAsc = $(this).hasClass('asc');
+                
+                // 清除其他列的排序标识
+                table.find('th').removeClass('asc desc');
+                
+                // 设置当前列的排序标识
+                if (isAsc) {
+                    $(this).addClass('desc');
+                } else {
+                    $(this).addClass('asc');
+                }
+                
+                // 排序
+                rows.sort(function(a, b) {
+                    let aVal = $(a).find('td').eq(index).text().trim();
+                    let bVal = $(b).find('td').eq(index).text().trim();
+                    
+                    if (type === 'number') {
+                        aVal = parseFloat(aVal) || 0;
+                        bVal = parseFloat(bVal) || 0;
+                    } else if (type === 'date') {
+                        aVal = new Date(aVal);
+                        bVal = new Date(bVal);
+                    }
+                    
+                    if (isAsc) {
+                        return aVal > bVal ? -1 : 1;
+                    } else {
+                        return aVal < bVal ? -1 : 1;
+                    }
+                });
+                
+                // 重新排列行
+                tbody.append(rows);
+            });
+        });
+    </script>
+</body>
+</html> 
