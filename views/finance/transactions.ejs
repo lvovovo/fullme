@@ -413,7 +413,7 @@
                 result.data.forEach(shareholder => {
                     const option = document.createElement('option');
                     option.value = shareholder.id;
-                    option.textContent = `${shareholder.name} (持股${shareholder.shareholding_ratio}%)`;
+                    option.textContent = shareholder.name;
                     shareholderSelect.appendChild(option);
                 });
                 shareholderSelect.disabled = false;
