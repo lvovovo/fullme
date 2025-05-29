@@ -30,7 +30,7 @@
                         <i class="bi bi-plus-lg"></i>
                         添加公司
                     </button>
-                    <button type="button" class="btn btn-outline-success">
+                    <button type="button" class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#batchImportModal">
                         <i class="bi bi-upload"></i>
                         批量导入
                     </button>
@@ -213,6 +213,55 @@
     </div>
 </div>
 
+<!-- 批量导入模态框 -->
+<div class="modal fade" id="batchImportModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-upload"></i>
+                    批量导入公司
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="batchImportForm" enctype="multipart/form-data">
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i>
+                        <strong>导入说明：</strong>
+                        <ul class="mb-0 mt-2">
+                            <li>文件格式：CSV格式，UTF-8编码</li>
+                            <li>必填字段：公司名称(name)</li>
+                            <li>可选字段：注册资本(registered_capital)、余额(balance)</li>
+                            <li>示例格式请下载模板参考</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="csvFile" class="form-label">选择CSV文件 <span class="text-danger">*</span></label>
+                        <input type="file" class="form-control" id="csvFile" name="csvFile" accept=".csv" required>
+                        <div class="form-text">支持的文件格式：.csv（最大10MB）</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="downloadTemplate()">
+                            <i class="bi bi-download"></i>
+                            下载CSV模板
+                        </button>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-upload"></i>
+                        开始导入
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
@@ -385,6 +434,101 @@
     // 查看股东
     function viewShareholders(companyId) {
         window.location.href = `/finance/shareholders?company_id=${companyId}`;
+    }
+    
+    // 批量导入公司
+    document.getElementById('batchImportForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        const file = formData.get('csvFile');
+        
+        if (!file || file.size === 0) {
+            Swal.fire({
+                icon: 'error',
+                title: '请选择文件',
+                text: '请选择要导入的CSV文件'
+            });
+            return;
+        }
+        
+        // 检查文件大小 (10MB)
+        if (file.size > 10 * 1024 * 1024) {
+            Swal.fire({
+                icon: 'error',
+                title: '文件过大',
+                text: '文件大小不能超过10MB'
+            });
+            return;
+        }
+        
+        try {
+            // 显示加载状态
+            Swal.fire({
+                title: '正在导入...',
+                text: '请稍候，正在处理您的文件',
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+            
+            const response = await fetch('/finance/api/companies/batch-import', {
+                method: 'POST',
+                body: formData
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                Swal.fire({
+                    icon: 'success',
+                    title: '导入成功',
+                    html: `
+                        <p>${result.message}</p>
+                        <p>成功导入：${result.data.successCount} 条记录</p>
+                        ${result.data.failedCount > 0 ? `<p>失败：${result.data.failedCount} 条记录</p>` : ''}
+                    `
+                }).then(() => {
+                    bootstrap.Modal.getInstance(document.getElementById('batchImportModal')).hide();
+                    window.location.reload();
+                });
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: '导入失败',
+                    text: result.message
+                });
+            }
+        } catch (error) {
+            console.error('批量导入失败:', error);
+            Swal.fire({
+                icon: 'error',
+                title: '系统错误',
+                text: '导入过程中发生错误，请重试'
+            });
+        }
+    });
+    
+    // 下载CSV模板
+    function downloadTemplate() {
+        // 创建CSV内容
+        const csvContent = 'name,registered_capital,balance\n富米科技有限公司,1000000.00,500000.00\n云帆信息技术有限公司,500000.00,200000.00\n';
+        
+        // 创建Blob对象
+        const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+        
+        // 创建下载链接
+        const link = document.createElement('a');
+        if (link.download !== undefined) {
+            const url = URL.createObjectURL(blob);
+            link.setAttribute('href', url);
+            link.setAttribute('download', '公司批量导入模板.csv');
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
     }
     
     // 时间转换

@@ -1,7 +1,23 @@
 const express = require('express');
+const multer = require('multer');
 const router = express.Router();
 const { isAuthenticated } = require('../middleware/auth');
 const FinanceController = require('../controllers/financeController');
+
+// 配置multer用于文件上传
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 10 * 1024 * 1024 // 10MB
+  },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype === 'text/csv' || file.originalname.endsWith('.csv')) {
+      cb(null, true);
+    } else {
+      cb(new Error('只支持CSV文件格式'));
+    }
+  }
+});
 
 // 所有财务路由都需要认证
 router.use(isAuthenticated);
@@ -16,6 +32,7 @@ router.get('/companies', FinanceController.getCompanies);
 
 // 公司 API 路由
 router.post('/api/companies', FinanceController.addCompany);
+router.post('/api/companies/batch-import', upload.single('csvFile'), FinanceController.batchImportCompanies);
 router.get('/api/companies/:id', FinanceController.getCompanyById);
 router.put('/api/companies/:id', FinanceController.updateCompany);
 router.delete('/api/companies/:id', FinanceController.deleteCompany);

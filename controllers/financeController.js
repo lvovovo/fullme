@@ -64,6 +64,111 @@ class FinanceController {
     }
   }
   
+  // 批量导入公司
+  static async batchImportCompanies(req, res) {
+    try {
+      if (!req.file) {
+        return res.status(400).json({
+          success: false,
+          message: '请选择要导入的CSV文件'
+        });
+      }
+      
+      const csvContent = req.file.buffer.toString('utf8');
+      const lines = csvContent.split('\n').filter(line => line.trim());
+      
+      if (lines.length < 2) {
+        return res.status(400).json({
+          success: false,
+          message: 'CSV文件格式错误，至少需要包含表头和一行数据'
+        });
+      }
+      
+      // 解析CSV表头
+      const headers = lines[0].split(',').map(h => h.trim().replace(/["']/g, ''));
+      const expectedHeaders = ['name', 'registered_capital', 'balance'];
+      
+      // 检查必填字段
+      if (!headers.includes('name')) {
+        return res.status(400).json({
+          success: false,
+          message: 'CSV文件必须包含 name（公司名称）字段'
+        });
+      }
+      
+      let successCount = 0;
+      let failedCount = 0;
+      const errors = [];
+      
+      // 处理数据行
+      for (let i = 1; i < lines.length; i++) {
+        const values = lines[i].split(',').map(v => v.trim().replace(/["']/g, ''));
+        
+        if (values.length === 0 || values.every(v => !v)) {
+          continue; // 跳过空行
+        }
+        
+        try {
+          const companyData = {};
+          
+          // 解析每个字段
+          headers.forEach((header, index) => {
+            const value = values[index] || '';
+            
+            switch (header) {
+              case 'name':
+                companyData.name = value.trim();
+                break;
+              case 'registered_capital':
+                companyData.registered_capital = value ? parseFloat(value) : 0;
+                break;
+              case 'balance':
+                companyData.balance = value ? parseFloat(value) : 0;
+                break;
+            }
+          });
+          
+          // 验证必填字段
+          if (!companyData.name) {
+            errors.push(`第${i + 1}行：公司名称不能为空`);
+            failedCount++;
+            continue;
+          }
+          
+          // 设置默认值
+          if (companyData.registered_capital === undefined) companyData.registered_capital = 0;
+          if (companyData.balance === undefined) companyData.balance = 0;
+          
+          // 创建公司
+          await Company.create(companyData);
+          successCount++;
+          
+        } catch (error) {
+          console.error(`第${i + 1}行数据处理失败:`, error);
+          errors.push(`第${i + 1}行：${error.message}`);
+          failedCount++;
+        }
+      }
+      
+      res.json({
+        success: true,
+        message: `批量导入完成！成功：${successCount}条，失败：${failedCount}条`,
+        data: {
+          successCount,
+          failedCount,
+          errors: errors.slice(0, 10) // 最多返回10个错误信息
+        }
+      });
+      
+    } catch (error) {
+      console.error('批量导入公司失败:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || '批量导入失败'
+      });
+    }
+  }
+  
   // 更新公司信息
   static async updateCompany(req, res) {
     try {
