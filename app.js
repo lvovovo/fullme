@@ -94,7 +94,7 @@ app.use((err, req, res, next) => {
   const status = err.status || 500;
   const message = NODE_ENV === 'production' ? '系统内部错误' : err.message;
 
-  if (req.xhr || req.headers.accept.indexOf('json') > -1) {
+  if (req.xhr || (req.headers.accept && req.headers.accept.indexOf('json') > -1)) {
     // AJAX请求返回JSON
     res.status(status).json({
       success: false,
