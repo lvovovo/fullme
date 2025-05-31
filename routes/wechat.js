@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const wechatService = require('../services/wechatService');
+const WechatController = require('../controllers/wechatController');
 
 /**
  * 微信公众号服务器验证
@@ -192,5 +193,69 @@ router.get('/openid', (req, res) => {
     </html>
   `);
 });
+
+// ========== 新增微信交互功能路由 ==========
+
+/**
+ * 反馈详情页面
+ * GET /wechat/feedback/:id
+ */
+router.get('/feedback/:id', WechatController.showFeedbackDetail);
+
+/**
+ * 接单处理反馈
+ * POST /wechat/feedback/:id/take
+ */
+router.post('/feedback/:id/take', WechatController.takeFeedbackOrder);
+
+/**
+ * 完成反馈处理
+ * POST /wechat/feedback/:id/complete
+ */
+router.post('/feedback/:id/complete', WechatController.completeFeedback);
+
+/**
+ * 权限申请页面
+ * GET /wechat/apply
+ */
+router.get('/apply', WechatController.showApplyPermission);
+
+/**
+ * 提交权限申请
+ * POST /wechat/apply
+ */
+router.post('/apply', WechatController.submitPermissionApplication);
+
+/**
+ * 状态变更页面
+ * GET /wechat/status/:id
+ */
+router.get('/status/:id', WechatController.showStatusChange);
+
+/**
+ * 无权限页面
+ * GET /wechat/no-permission
+ */
+router.get('/no-permission', WechatController.showNoPermission);
+
+/**
+ * 获取用户权限信息API
+ * GET /wechat/api/permission/:openid
+ */
+router.get('/api/permission/:openid', WechatController.getUserPermission);
+
+// ========== 管理员功能路由 ==========
+
+/**
+ * 管理员权限申请审核页面
+ * GET /wechat/admin/permissions
+ */
+router.get('/admin/permissions', WechatController.showAdminPermissions);
+
+/**
+ * 处理权限申请审核
+ * POST /wechat/admin/permissions/:id/:action
+ */
+router.post('/admin/permissions/:id/:action', WechatController.processPermissionRequest);
 
 module.exports = router; 

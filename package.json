@@ -6,13 +6,18 @@
   "scripts": {
     "start": "node app.js",
     "dev": "nodemon app.js",
-    "init-db": "node sql/init-sqlite.js"
+    "init-db": "node sql/init-sqlite.js",
+    "init-wechat": "node sql/init-wechat-permissions.js",
+    "test": "node scripts/test-wechat-features.js",
+    "setup": "npm install && npm run init-wechat"
   },
   "keywords": [
     "hotel",
     "guest-service",
     "feedback",
-    "qrcode"
+    "qrcode",
+    "wechat",
+    "permissions"
   ],
   "author": "Fumi Team",
   "license": "MIT",
