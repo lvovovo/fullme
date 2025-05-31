@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link rel="stylesheet" href="/css/wechat.css">
+</head>
+<body>
+    <div class="container">
+        <div class="no-permission-container">
+            <div class="icon-warning">
+                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+            </div>
+            
+            <h2>访问受限</h2>
+            
+            <p class="message"><%= message %></p>
+            
+            <div class="actions">
+                <a href="/wechat/apply" class="btn btn-primary">申请权限</a>
+                <button onclick="history.back()" class="btn btn-secondary">返回</button>
+            </div>
+            
+            <div class="help-info">
+                <p>如有疑问，请联系系统管理员</p>
+            </div>
+        </div>
+    </div>
+</body>
+</html> 

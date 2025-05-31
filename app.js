@@ -1,3 +1,6 @@
+// 加载环境变量
+require('dotenv').config();
+
 const express = require('express');
 const session = require('express-session');
 const path = require('path');
@@ -15,6 +18,7 @@ const dashboardRouter = require('./routes/dashboard');
 const guestServiceRouter = require('./routes/guest-service');
 const financeRouter = require('./routes/finance');
 const publicRouter = require('./routes/public');
+const wechatRouter = require('./routes/wechat');
 
 // 创建Express应用
 const app = express();
@@ -26,6 +30,10 @@ app.set('view engine', 'ejs');
 // 中间件配置
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// 微信消息需要原始XML处理
+app.use('/wechat', express.raw({ type: 'text/xml' }));
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Session配置
@@ -66,6 +74,7 @@ app.use('/dashboard', dashboardRouter);
 app.use('/guest-service', guestServiceRouter);
 app.use('/finance', financeRouter);
 app.use('/public', publicRouter);
+app.use('/wechat', wechatRouter);
 
 // 404 错误处理
 app.use((req, res, next) => {

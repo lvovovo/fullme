@@ -1,0 +1,105 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fumi-system
+  namespace: fumi-system
+  labels:
+    app: fumi-system
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: fumi-system
+  template:
+    metadata:
+      labels:
+        app: fumi-system
+    spec:
+      containers:
+      - name: fumi-system
+        image: your-registry/fumi-system:latest
+        ports:
+        - containerPort: 3000
+        env:
+        - name: NODE_ENV
+          value: "production"
+        - name: PORT
+          value: "3000"
+        - name: DB_HOST
+          value: "mysql-service"
+        - name: DB_PORT
+          value: "3306"
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: username
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: password
+        - name: DB_NAME
+          value: "fumi_system"
+        - name: SESSION_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: app-secret
+              key: session-secret
+        volumeMounts:
+        - name: uploads
+          mountPath: /app/public/uploads
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 3000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 3000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      volumes:
+      - name: uploads
+        persistentVolumeClaim:
+          claimName: fumi-uploads-pvc
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: fumi-uploads-pvc
+  namespace: fumi-system
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mysql-secret
+  namespace: fumi-system
+type: Opaque
+stringData:
+  username: "root"
+  password: "your_mysql_password_here"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: app-secret
+  namespace: fumi-system
+type: Opaque
+stringData:
+  session-secret: "your_session_secret_key_here" 

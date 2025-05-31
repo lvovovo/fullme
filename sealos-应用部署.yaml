@@ -1,0 +1,495 @@
+# 富米内部系统 - Sealos 应用部署配置
+# 数据库信息: fumi-mysql.ns-hf6m04l7.svc:3306
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fumi-system
+  labels:
+    app: fumi-system
+    cloud.sealos.io/app-deploy-manager: fumi-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fumi-system
+  template:
+    metadata:
+      labels:
+        app: fumi-system
+    spec:
+      containers:
+      - name: fumi-system
+        image: node:18-alpine
+        workingDir: /app
+        command: ["/bin/sh"]
+        args:
+          - -c
+          - |
+            echo "🚀 正在启动富米内部系统..."
+            
+            # 安装必要的系统依赖
+            apk add --no-cache python3 make g++ git curl
+            
+            # 创建应用目录
+            mkdir -p /app
+            cd /app
+            
+            # 等待数据库完全启动
+            echo "⏰ 等待数据库启动..."
+            sleep 15
+            
+            # 创建 package.json
+            cat > package.json << 'EOL'
+            {
+              "name": "fumi-system",
+              "version": "1.0.0",
+              "main": "app.js",
+              "scripts": {
+                "start": "node app.js"
+              },
+              "dependencies": {
+                "express": "^4.18.2",
+                "ejs": "^3.1.9",
+                "express-session": "^1.17.3",
+                "mysql2": "^3.6.5",
+                "bcryptjs": "^2.4.3",
+                "multer": "^2.0.0",
+                "qrcode": "^1.5.3",
+                "uuid": "^9.0.1"
+              }
+            }
+            EOL
+            
+            # 安装依赖
+            echo "📦 安装依赖..."
+            npm install
+            
+            # 创建数据库配置文件
+            mkdir -p config
+            cat > config/database.js << 'EOL'
+            const mysql = require('mysql2/promise');
+
+            const dbConfig = {
+              host: process.env.DB_HOST || 'localhost',
+              port: parseInt(process.env.DB_PORT) || 3306,
+              user: process.env.DB_USER || 'root',
+              password: process.env.DB_PASSWORD || '',
+              database: process.env.DB_NAME || 'fumi_system',
+              charset: 'utf8mb4',
+              waitForConnections: true,
+              connectionLimit: 10,
+              queueLimit: 0
+            };
+
+            let pool;
+
+            async function initDatabase() {
+              try {
+                pool = mysql.createPool(dbConfig);
+                console.log('✅ 数据库连接池创建成功');
+                
+                // 测试连接
+                const connection = await pool.getConnection();
+                await connection.execute('SELECT 1');
+                connection.release();
+                console.log('✅ 数据库连接测试成功');
+                
+                return pool;
+              } catch (error) {
+                console.error('❌ 数据库连接失败:', error.message);
+                throw error;
+              }
+            }
+
+            function getPool() {
+              return pool;
+            }
+
+            module.exports = { initDatabase, getPool };
+            EOL
+            
+            # 创建应用主文件
+            cat > app.js << 'EOL'
+            const express = require('express');
+            const session = require('express-session');
+            const path = require('path');
+            const { initDatabase } = require('./config/database');
+
+            const app = express();
+            const PORT = process.env.PORT || 3000;
+
+            // 中间件配置
+            app.set('view engine', 'ejs');
+            app.set('views', path.join(__dirname, 'views'));
+            app.use(express.static('public'));
+            app.use(express.json());
+            app.use(express.urlencoded({ extended: true }));
+
+            // Session配置
+            app.use(session({
+              secret: process.env.SESSION_SECRET || 'fumi-system-secret',
+              resave: false,
+              saveUninitialized: false,
+              cookie: { 
+                secure: false,
+                maxAge: 24 * 60 * 60 * 1000 // 24小时
+              }
+            }));
+
+            // 创建基础视图目录
+            const fs = require('fs');
+            if (!fs.existsSync('views')) {
+              fs.mkdirSync('views', { recursive: true });
+            }
+            if (!fs.existsSync('public')) {
+              fs.mkdirSync('public', { recursive: true });
+            }
+
+            // 创建简单的登录页面
+            const loginTemplate = `
+            <!DOCTYPE html>
+            <html lang="zh-CN">
+            <head>
+              <meta charset="UTF-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <title>富米内部系统 - 登录</title>
+              <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+              <style>
+                body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
+                .login-container { max-width: 400px; margin: 100px auto; }
+                .card { border: none; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+                .card-header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 15px 15px 0 0; }
+              </style>
+            </head>
+            <body>
+              <div class="container">
+                <div class="login-container">
+                  <div class="card">
+                    <div class="card-header text-center py-4">
+                      <h2>🏨 富米内部系统</h2>
+                      <p class="mb-0">欢迎使用企业管理平台</p>
+                    </div>
+                    <div class="card-body p-4">
+                      <% if (typeof error !== 'undefined') { %>
+                        <div class="alert alert-danger"><%= error %></div>
+                      <% } %>
+                      <form method="POST" action="/login">
+                        <div class="mb-3">
+                          <label class="form-label">用户名</label>
+                          <input type="text" class="form-control" name="username" required value="admin">
+                        </div>
+                        <div class="mb-3">
+                          <label class="form-label">密码</label>
+                          <input type="password" class="form-control" name="password" required value="123456">
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">登录</button>
+                      </form>
+                      <div class="text-center mt-3">
+                        <small class="text-muted">默认账户: admin / 123456</small>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="text-center mt-3">
+                    <small class="text-white">系统状态: <span id="status">检查中...</span></small>
+                  </div>
+                </div>
+              </div>
+              <script>
+                // 检查系统状态
+                fetch('/api/status')
+                  .then(r => r.json())
+                  .then(data => {
+                    document.getElementById('status').textContent = 
+                      data.status === 'success' ? '✅ 正常运行' : '⚠️ ' + (data.message || '连接中...');
+                  })
+                  .catch(() => {
+                    document.getElementById('status').textContent = '❌ 连接失败';
+                  });
+              </script>
+            </body>
+            </html>`;
+
+            fs.writeFileSync('views/login.ejs', loginTemplate);
+
+            // 路由
+            app.get('/', (req, res) => {
+              if (req.session.user) {
+                res.send(`
+                  <!DOCTYPE html>
+                  <html lang="zh-CN">
+                  <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <title>富米内部系统 - 仪表板</title>
+                    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+                    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+                  </head>
+                  <body class="bg-light">
+                    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+                      <div class="container">
+                        <span class="navbar-brand">🏨 富米内部系统</span>
+                        <div class="navbar-nav ms-auto">
+                          <span class="navbar-text me-3">欢迎，${req.session.user.username}</span>
+                          <a class="nav-link" href="/logout">退出</a>
+                        </div>
+                      </div>
+                    </nav>
+                    <div class="container mt-4">
+                      <div class="row">
+                        <div class="col-md-12">
+                          <div class="alert alert-success">
+                            <h4><i class="fas fa-check-circle"></i> 系统部署成功！</h4>
+                            <p>富米内部系统已在Sealos平台成功部署并运行。</p>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="row">
+                        <div class="col-md-4 mb-3">
+                          <div class="card">
+                            <div class="card-body text-center">
+                              <i class="fas fa-hotel fa-3x text-primary mb-3"></i>
+                              <h5>客房服务</h5>
+                              <p class="text-muted">门店管理、房间管理、反馈处理</p>
+                              <button class="btn btn-primary" disabled>功能正在加载</button>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                          <div class="card">
+                            <div class="card-body text-center">
+                              <i class="fas fa-chart-line fa-3x text-success mb-3"></i>
+                              <h5>财务管理</h5>
+                              <p class="text-muted">公司管理、股东管理、交易记录</p>
+                              <button class="btn btn-success" disabled>功能正在加载</button>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                          <div class="card">
+                            <div class="card-body text-center">
+                              <i class="fas fa-cog fa-3x text-info mb-3"></i>
+                              <h5>系统设置</h5>
+                              <p class="text-muted">用户管理、系统配置</p>
+                              <button class="btn btn-info" disabled>功能正在加载</button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="row">
+                        <div class="col-md-12">
+                          <div class="card">
+                            <div class="card-header">
+                              <h5><i class="fas fa-info-circle"></i> 系统信息</h5>
+                            </div>
+                            <div class="card-body">
+                              <div class="row">
+                                <div class="col-md-6">
+                                  <p><strong>环境:</strong> ${process.env.NODE_ENV || 'production'}</p>
+                                  <p><strong>数据库:</strong> ${process.env.DB_HOST || 'localhost'}</p>
+                                  <p><strong>版本:</strong> v1.0.0</p>
+                                </div>
+                                <div class="col-md-6">
+                                  <p><strong>启动时间:</strong> ${new Date().toLocaleString('zh-CN')}</p>
+                                  <p><strong>状态:</strong> <span class="badge bg-success">运行中</span></p>
+                                  <p><strong>用户:</strong> ${req.session.user.username} (${req.session.user.role})</p>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </body>
+                  </html>
+                `);
+              } else {
+                res.redirect('/login');
+              }
+            });
+
+            app.get('/login', (req, res) => {
+              res.render('login');
+            });
+
+            app.post('/login', async (req, res) => {
+              const { username, password } = req.body;
+              
+              try {
+                const { getPool } = require('./config/database');
+                const pool = getPool();
+                
+                const [users] = await pool.execute(
+                  'SELECT * FROM users WHERE username = ?',
+                  [username]
+                );
+                
+                if (users.length > 0) {
+                  const user = users[0];
+                  const bcrypt = require('bcryptjs');
+                  
+                  if (await bcrypt.compare(password, user.password)) {
+                    req.session.user = {
+                      id: user.id,
+                      username: user.username,
+                      role: user.role
+                    };
+                    res.redirect('/');
+                  } else {
+                    res.render('login', { error: '用户名或密码错误' });
+                  }
+                } else {
+                  res.render('login', { error: '用户不存在' });
+                }
+              } catch (error) {
+                console.error('登录错误:', error);
+                res.render('login', { error: '系统错误，请稍后重试' });
+              }
+            });
+
+            app.get('/logout', (req, res) => {
+              req.session.destroy();
+              res.redirect('/login');
+            });
+
+            app.get('/health', (req, res) => {
+              res.json({ 
+                status: 'healthy', 
+                timestamp: new Date().toISOString(),
+                environment: process.env.NODE_ENV || 'production'
+              });
+            });
+
+            app.get('/api/status', async (req, res) => {
+              try {
+                const { getPool } = require('./config/database');
+                const pool = getPool();
+                
+                if (!pool) {
+                  return res.json({ status: 'database_connecting' });
+                }
+                
+                const [result] = await pool.execute('SELECT COUNT(*) as count FROM users');
+                res.json({ 
+                  status: 'success', 
+                  database: 'connected',
+                  users: result[0].count,
+                  timestamp: new Date().toISOString()
+                });
+              } catch (error) {
+                res.json({ 
+                  status: 'error', 
+                  message: error.message 
+                });
+              }
+            });
+
+            // 启动应用
+            async function startApp() {
+              try {
+                await initDatabase();
+                
+                app.listen(PORT, '0.0.0.0', () => {
+                  console.log(`🚀 富米内部系统启动成功!`);
+                  console.log(`📍 访问地址: http://0.0.0.0:${PORT}`);
+                  console.log(`⚕️  健康检查: http://0.0.0.0:${PORT}/health`);
+                  console.log(`🔑 默认登录: admin / 123456`);
+                });
+              } catch (error) {
+                console.error('❌ 应用启动失败:', error);
+                process.exit(1);
+              }
+            }
+
+            startApp();
+            EOL
+            
+            # 启动应用
+            echo "🚀 启动富米内部系统..."
+            npm start
+            
+        env:
+        - name: NODE_ENV
+          value: "production"
+        - name: PORT
+          value: "3000"
+        - name: DB_HOST
+          value: "fumi-mysql.ns-hf6m04l7.svc"
+        - name: DB_PORT
+          value: "3306"
+        - name: DB_USER
+          value: "root"
+        - name: DB_PASSWORD
+          value: "FuMi2024MySQL8Password"
+        - name: DB_NAME
+          value: "fumi_system"
+        - name: SESSION_SECRET
+          value: "FuMi2024SessionSecret32CharactersKey"
+        ports:
+        - containerPort: 3000
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 3000
+          initialDelaySeconds: 60
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 3000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fumi-system
+  labels:
+    app: fumi-system
+    cloud.sealos.io/app-deploy-manager: fumi-system
+spec:
+  selector:
+    app: fumi-system
+  ports:
+  - port: 3000
+    targetPort: 3000
+    protocol: TCP
+  type: ClusterIP
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fumi-system
+  labels:
+    app: fumi-system
+    cloud.sealos.io/app-deploy-manager: fumi-system
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    nginx.ingress.kubernetes.io/proxy-body-size: 32m
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/backend-protocol: HTTP
+spec:
+  tls:
+    - hosts:
+        - fumi-system.cloud.sealos.io
+      secretName: wildcard-cloud-sealos-io-cert
+  rules:
+    - host: fumi-system.cloud.sealos.io
+      http:
+        paths:
+          - pathType: Prefix
+            path: /
+            backend:
+              service:
+                name: fumi-system
+                port:
+                  number: 3000 

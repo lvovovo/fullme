@@ -1,0 +1,51 @@
+<div class="sidebar bg-light" style="width: 250px;">
+  <div class="sidebar-sticky">
+    <ul class="nav flex-column">
+      <li class="nav-item">
+        <a class="nav-link" href="/">
+          <i class="bi bi-speedometer2 me-2"></i>仪表盘
+        </a>
+      </li>
+      
+      <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
+        <span>客房服务</span>
+      </h6>
+      
+      <li class="nav-item">
+        <a class="nav-link" href="/guest-service/stores">
+          <i class="bi bi-building me-2"></i>门店管理
+        </a>
+      </li>
+      
+      <li class="nav-item">
+        <a class="nav-link" href="/guest-service/rooms">
+          <i class="bi bi-door-open me-2"></i>房间管理
+        </a>
+      </li>
+      
+      <li class="nav-item">
+        <a class="nav-link" href="/guest-service/feedback">
+          <i class="bi bi-chat-square-text me-2"></i>反馈管理
+        </a>
+      </li>
+      
+      <% if (user.role === 'admin') { %>
+        <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
+          <span>系统管理</span>
+        </h6>
+        
+        <li class="nav-item">
+          <a class="nav-link" href="/admin/users">
+            <i class="bi bi-people me-2"></i>用户管理
+          </a>
+        </li>
+        
+        <li class="nav-item">
+          <a class="nav-link" href="/admin/settings">
+            <i class="bi bi-gear me-2"></i>系统设置
+          </a>
+        </li>
+      <% } %>
+    </ul>
+  </div>
+</div> 

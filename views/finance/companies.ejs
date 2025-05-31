@@ -232,7 +232,7 @@
                         <ul class="mb-0 mt-2">
                             <li>文件格式：CSV格式，UTF-8编码</li>
                             <li>必填字段：公司名称(name)</li>
-                            <li>可选字段：注册资本(registered_capital)、余额(balance)</li>
+                            <li>可选字段：注册资本(registered_capital)、余额(balance)、股东1姓名(shareholder1_name)、持股比例(shareholder1_share)、已实缴金额(shareholder1_paid)、股东2姓名(shareholder2_name)、持股比例(shareholder2_share)、已实缴金额(shareholder2_paid)</li>
                             <li>示例格式请下载模板参考</li>
                         </ul>
                     </div>
@@ -513,7 +513,7 @@
     // 下载CSV模板
     function downloadTemplate() {
         // 创建CSV内容
-        const csvContent = 'name,registered_capital,balance\n富米科技有限公司,1000000.00,500000.00\n云帆信息技术有限公司,500000.00,200000.00\n';
+        const csvContent = 'name,registered_capital,balance,shareholder1_name,shareholder1_share,shareholder1_paid,shareholder2_name,shareholder2_share,shareholder2_paid\n富米科技有限公司,1000000.00,500000.00,张三,51,510000.00,李四,49,490000.00\n云帆信息技术有限公司,500000.00,200000.00,王五,60,300000.00,赵六,40,200000.00\n';
         
         // 创建Blob对象
         const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });

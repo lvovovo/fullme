@@ -52,28 +52,6 @@
                     </a>
                 </div>
                 
-                <!-- 系统管理 -->
-                <% if (user && user.role === 'admin') { %>
-                <div class="nav-link-section mt-3">
-                    <small class="text-light opacity-75 px-3 mb-2 d-block">系统管理</small>
-                    
-                    <a href="/admin/users" class="nav-link <%= currentPage === 'admin-users' ? 'active' : '' %>">
-                        <i class="fas fa-users"></i>
-                        用户管理
-                    </a>
-                    
-                    <a href="/admin/settings" class="nav-link <%= currentPage === 'admin-settings' ? 'active' : '' %>">
-                        <i class="fas fa-cog"></i>
-                        系统设置
-                    </a>
-                    
-                    <a href="/admin/logs" class="nav-link <%= currentPage === 'admin-logs' ? 'active' : '' %>">
-                        <i class="fas fa-file-alt"></i>
-                        操作日志
-                    </a>
-                </div>
-                <% } %>
-                
                 <!-- 帮助 -->
                 <div class="nav-link-section mt-3">
                     <small class="text-light opacity-75 px-3 mb-2 d-block">帮助</small>

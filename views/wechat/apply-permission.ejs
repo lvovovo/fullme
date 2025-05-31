@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link rel="stylesheet" href="/css/wechat.css">
+</head>
+<body>
+    <div class="container">
+        <!-- 页面头部 -->
+        <div class="header">
+            <h1 class="title">权限申请</h1>
+        </div>
+
+        <!-- 当前权限状态 -->
+        <% if (summary.permissions && summary.permissions.length > 0) { %>
+        <div class="card permission-status">
+            <div class="card-header">
+                <h3>当前权限</h3>
+            </div>
+            <div class="card-body">
+                <% summary.permissions.forEach(permission => { %>
+                <div class="permission-item">
+                    <div class="permission-info">
+                        <span class="store-name"><%= permission.store_name %></span>
+                        <span class="permission-status status-<%= permission.status %>">
+                            <%= permission.status === 'approved' ? '已授权' : 
+                                permission.status === 'pending' ? '待审核' : '已拒绝' %>
+                        </span>
+                    </div>
+                    <% if (permission.approved_at) { %>
+                    <div class="permission-time">
+                        授权时间：<%= new Date(permission.approved_at).toLocaleString('zh-CN') %>
+                    </div>
+                    <% } %>
+                </div>
+                <% }); %>
+            </div>
+        </div>
+        <% } %>
+
+        <!-- 待审核申请 -->
+        <% if (summary.pendingRequests && summary.pendingRequests.length > 0) { %>
+        <div class="card pending-requests">
+            <div class="card-header">
+                <h3>待审核申请</h3>
+            </div>
+            <div class="card-body">
+                <% summary.pendingRequests.forEach(request => { %>
+                <div class="request-item">
+                    <div class="request-info">
+                        <span class="store-name"><%= request.store_name %></span>
+                        <span class="request-status">待审核</span>
+                    </div>
+                    <div class="request-details">
+                        <div>申请人：<%= request.real_name %></div>
+                        <div>联系方式：<%= request.phone %></div>
+                        <div>申请时间：<%= new Date(request.created_at).toLocaleString('zh-CN') %></div>
+                        <% if (request.reason) { %>
+                        <div>申请原因：<%= request.reason %></div>
+                        <% } %>
+                    </div>
+                </div>
+                <% }); %>
+            </div>
+        </div>
+        <% } %>
+
+        <!-- 申请新权限 -->
+        <div class="card apply-form">
+            <div class="card-header">
+                <h3>申请新权限</h3>
+            </div>
+            <div class="card-body">
+                <form id="applyForm">
+                    <div class="form-group">
+                        <label for="storeId">选择门店：</label>
+                        <select id="storeId" class="form-control" required>
+                            <option value="">请选择门店</option>
+                            <% stores.forEach(store => { %>
+                            <% 
+                                // 检查是否已有权限或待审核申请
+                                const hasPermission = summary.permissions && summary.permissions.find(p => p.store_id == store.id);
+                                const hasPendingRequest = summary.pendingRequests && summary.pendingRequests.find(r => r.store_id == store.id);
+                                const isDisabled = hasPermission || hasPendingRequest;
+                            %>
+                            <option value="<%= store.id %>" <%= isDisabled ? 'disabled' : '' %>>
+                                <%= store.name %>
+                                <%= hasPermission ? '（已有权限）' : hasPendingRequest ? '（申请中）' : '' %>
+                            </option>
+                            <% }); %>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="realName">真实姓名：</label>
+                        <input type="text" id="realName" class="form-control" placeholder="请输入您的真实姓名" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="phone">联系电话：</label>
+                        <input type="tel" id="phone" class="form-control" placeholder="请输入您的联系电话" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reason">申请原因（可选）：</label>
+                        <textarea id="reason" class="form-control" rows="3" placeholder="请简述申请权限的原因..."></textarea>
+                    </div>
+
+                    <div class="actions">
+                        <button type="submit" class="btn btn-primary">提交申请</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 说明信息 -->
+        <div class="card info-card">
+            <div class="card-header">
+                <h3>申请说明</h3>
+            </div>
+            <div class="card-body">
+                <ul class="info-list">
+                    <li>提交申请后，需要等待管理员审核通过</li>
+                    <li>申请通过后，您将能够接收该门店的反馈通知</li>
+                    <li>请确保联系信息真实有效，以便管理员核实身份</li>
+                    <li>如有疑问，请联系系统管理员</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 管理员入口 -->
+        <% if (summary.isSuperAdmin) { %>
+        <div class="card admin-section">
+            <div class="card-header">
+                <h3>管理员功能</h3>
+            </div>
+            <div class="card-body">
+                <p>您是系统管理员，可以审核权限申请。</p>
+                <a href="/wechat/admin/permissions?openid=<%= openid %>" class="btn btn-secondary">审核权限申请</a>
+            </div>
+        </div>
+        <% } %>
+    </div>
+
+    <!-- 加载中遮罩 -->
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="spinner"></div>
+        <p>提交中...</p>
+    </div>
+
+    <script>
+        // 页面数据
+        const pageData = {
+            openid: '<%= openid %>'
+        };
+
+        // 表单提交
+        document.getElementById('applyForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const formData = {
+                openid: pageData.openid,
+                storeId: document.getElementById('storeId').value,
+                realName: document.getElementById('realName').value.trim(),
+                phone: document.getElementById('phone').value.trim(),
+                reason: document.getElementById('reason').value.trim()
+            };
+
+            // 验证表单
+            if (!formData.storeId) {
+                alert('请选择门店');
+                return;
+            }
+
+            if (!formData.realName) {
+                alert('请输入真实姓名');
+                return;
+            }
+
+            if (!formData.phone) {
+                alert('请输入联系电话');
+                return;
+            }
+
+            // 验证手机号格式
+            const phoneRegex = /^1[3-9]\d{9}$/;
+            if (!phoneRegex.test(formData.phone)) {
+                alert('请输入正确的手机号码');
+                return;
+            }
+
+            // 提交申请
+            showLoading();
+
+            fetch('/wechat/apply', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(formData)
+            })
+            .then(response => response.json())
+            .then(data => {
+                hideLoading();
+                if (data.success) {
+                    alert('申请提交成功，请等待管理员审核');
+                    location.reload();
+                } else {
+                    alert(data.message || '申请提交失败');
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                console.error('申请提交失败:', error);
+                alert('申请提交失败，请重试');
+            });
+        });
+
+        // 加载状态控制
+        function showLoading() {
+            document.getElementById('loadingOverlay').style.display = 'flex';
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingOverlay').style.display = 'none';
+        }
+    </script>
+</body>
+</html> 

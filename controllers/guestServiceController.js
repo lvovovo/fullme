@@ -1,9 +1,11 @@
 const Store = require('../models/Store');
 const Room = require('../models/Room');
 const Feedback = require('../models/Feedback');
+const QRCode = require('qrcode');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const wechatService = require('../services/wechatService');
 
 // 文件上传配置
 const storage = multer.diskStorage({
@@ -636,6 +638,24 @@ const submitFeedback = async (req, res) => {
 
     console.log(`收到新反馈 #${feedbackId}: 房间 ${room.room_number} (${room.store_name})`);
     
+    // 发送微信通知
+    try {
+      const feedbackData = {
+        feedbackId,
+        storeName: room.store_name,
+        roomNumber: room.room_number,
+        content: content.trim(),
+        contact: contact ? contact.trim() : null,
+        imagePath
+      };
+      
+      await wechatService.sendFeedbackNotification(feedbackData);
+      console.log('微信通知发送成功');
+    } catch (wechatError) {
+      console.error('微信通知发送失败:', wechatError);
+      // 微信通知失败不影响反馈提交成功
+    }
+    
     res.json({
       success: true,
       message: '反馈提交成功，感谢您的建议！',
@@ -656,6 +676,251 @@ const submitFeedback = async (req, res) => {
     res.status(500).json({
       success: false,
       message: '提交失败，请稍后重试'
+    });
+  }
+};
+
+// 创建反馈
+const createFeedback = async (req, res) => {
+  try {
+    const { room_id, content, contact, image_path } = req.body;
+    
+    // 验证必填字段
+    if (!room_id || !content) {
+      return res.status(400).json({
+        success: false,
+        message: '房间和反馈内容不能为空'
+      });
+    }
+
+    // 获取房间信息和门店信息
+    const room = await Room.findById(room_id);
+    if (!room) {
+      return res.status(404).json({
+        success: false,
+        message: '房间不存在'
+      });
+    }
+
+    // 创建反馈记录
+    const feedbackId = await Feedback.create({
+      room_id,
+      store_id: room.store_id,
+      content,
+      contact,
+      image_path,
+      status: 'received'
+    });
+
+    // 发送微信通知
+    try {
+      const store = await Store.findById(room.store_id);
+      await wechatService.sendNewFeedbackNotification({
+        id: feedbackId,
+        storeId: room.store_id,
+        storeName: store ? store.name : '未知门店',
+        roomNumber: room.room_number,
+        contact: contact || '未留联系方式',
+        content: content
+      });
+    } catch (wechatError) {
+      console.error('发送微信通知失败:', wechatError);
+      // 微信通知失败不影响反馈创建
+    }
+
+    res.json({
+      success: true,
+      message: '反馈提交成功',
+      feedbackId
+    });
+  } catch (error) {
+    console.error('创建反馈失败:', error);
+    res.status(500).json({
+      success: false,
+      message: '服务器错误'
+    });
+  }
+};
+
+// 更新反馈状态（新增方法）
+const updateFeedbackStatusWechat = async (req, res) => {
+  try {
+    const feedbackId = req.params.id;
+    const { status, handlerOpenid, handlerName, remarks } = req.body;
+
+    if (!feedbackId || !status) {
+      return res.status(400).json({
+        success: false,
+        message: '反馈ID和状态不能为空'
+      });
+    }
+
+    // 获取当前反馈信息
+    const currentFeedback = await Feedback.findById(feedbackId);
+    if (!currentFeedback) {
+      return res.status(404).json({
+        success: false,
+        message: '反馈记录不存在'
+      });
+    }
+
+    const oldStatus = currentFeedback.status;
+
+    // 根据状态变更类型处理
+    if (status === 'processing' && handlerOpenid && handlerName) {
+      // 接单处理
+      await Feedback.takeOrder(feedbackId, { 
+        openid: handlerOpenid, 
+        name: handlerName 
+      });
+
+      // 发送进度通知
+      await wechatService.sendProgressNotification({
+        id: feedbackId,
+        storeId: currentFeedback.store_id,
+        storeName: currentFeedback.store_name,
+        roomNumber: currentFeedback.room_number,
+        contact: currentFeedback.contact,
+        handlerName: handlerName
+      });
+
+    } else if (status === 'completed' && handlerOpenid) {
+      // 完成处理
+      const success = await Feedback.markCompleted(feedbackId, handlerOpenid);
+      if (!success) {
+        return res.status(400).json({
+          success: false,
+          message: '只有接单人可以完成处理'
+        });
+      }
+
+      // 添加完成日志
+      await Feedback.addLog(feedbackId, handlerOpenid, handlerName || '处理人', 'complete', oldStatus, 'completed', remarks);
+
+      // 发送完成通知
+      await wechatService.sendCompletionNotification({
+        id: feedbackId,
+        storeId: currentFeedback.store_id,
+        storeName: currentFeedback.store_name,
+        roomNumber: currentFeedback.room_number,
+        contact: currentFeedback.contact
+      });
+
+    } else {
+      // 普通状态更新
+      await Feedback.updateStatus(feedbackId, status, 
+        handlerOpenid && handlerName ? { openid: handlerOpenid, name: handlerName } : null
+      );
+
+      // 记录状态变更日志
+      if (handlerOpenid && handlerName) {
+        await Feedback.addLog(feedbackId, handlerOpenid, handlerName, 'status_change', oldStatus, status, remarks);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: '状态更新成功'
+    });
+
+  } catch (error) {
+    console.error('更新反馈状态失败:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || '状态更新失败'
+    });
+  }
+};
+
+// 获取反馈详情（含日志）
+const getFeedbackWithLogs = async (req, res) => {
+  try {
+    const feedbackId = req.params.id;
+    const feedback = await Feedback.findByIdWithLogs(feedbackId);
+    
+    if (!feedback) {
+      return res.status(404).json({
+        success: false,
+        message: '反馈记录不存在'
+      });
+    }
+
+    res.json({
+      success: true,
+      data: feedback
+    });
+  } catch (error) {
+    console.error('获取反馈详情失败:', error);
+    res.status(500).json({
+      success: false,
+      message: '获取反馈详情失败'
+    });
+  }
+};
+
+// 批量处理反馈
+const batchProcessFeedbacks = async (req, res) => {
+  try {
+    const { feedbackIds, action, handlerOpenid, handlerName } = req.body;
+
+    if (!feedbackIds || !Array.isArray(feedbackIds) || feedbackIds.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: '请选择要处理的反馈'
+      });
+    }
+
+    let successCount = 0;
+    const errors = [];
+
+    for (const feedbackId of feedbackIds) {
+      try {
+        switch (action) {
+          case 'take':
+            if (handlerOpenid && handlerName) {
+              await Feedback.takeOrder(feedbackId, { 
+                openid: handlerOpenid, 
+                name: handlerName 
+              });
+              successCount++;
+            }
+            break;
+          
+          case 'complete':
+            if (handlerOpenid) {
+              const success = await Feedback.markCompleted(feedbackId, handlerOpenid);
+              if (success) successCount++;
+            }
+            break;
+          
+          case 'close':
+            await Feedback.updateStatus(feedbackId, 'closed');
+            successCount++;
+            break;
+          
+          default:
+            errors.push(`未知操作: ${action}`);
+        }
+      } catch (error) {
+        errors.push(`处理反馈 ${feedbackId} 失败: ${error.message}`);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: `成功处理 ${successCount} 条反馈`,
+      data: {
+        successCount,
+        totalCount: feedbackIds.length,
+        errors
+      }
+    });
+
+  } catch (error) {
+    console.error('批量处理反馈失败:', error);
+    res.status(500).json({
+      success: false,
+      message: '批量处理失败'
     });
   }
 };
@@ -685,5 +950,11 @@ module.exports = {
   
   // 公共功能
   showFeedbackForm,
-  submitFeedback: [upload.single('image'), submitFeedback]
+  submitFeedback: [upload.single('image'), submitFeedback],
+  
+  // 新增方法
+  createFeedback,
+  updateFeedbackStatusWechat,
+  getFeedbackWithLogs,
+  batchProcessFeedbacks
 }; 

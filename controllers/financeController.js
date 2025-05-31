@@ -86,7 +86,11 @@ class FinanceController {
       
       // 解析CSV表头
       const headers = lines[0].split(',').map(h => h.trim().replace(/["']/g, ''));
-      const expectedHeaders = ['name', 'registered_capital', 'balance'];
+      const expectedHeaders = [
+        'name', 'registered_capital', 'balance', 
+        'shareholder1_name', 'shareholder1_share', 'shareholder1_paid',
+        'shareholder2_name', 'shareholder2_share', 'shareholder2_paid'
+      ];
       
       // 检查必填字段
       if (!headers.includes('name')) {
@@ -110,6 +114,7 @@ class FinanceController {
         
         try {
           const companyData = {};
+          const shareholders = [];
           
           // 解析每个字段
           headers.forEach((header, index) => {
@@ -124,6 +129,48 @@ class FinanceController {
                 break;
               case 'balance':
                 companyData.balance = value ? parseFloat(value) : 0;
+                break;
+              // 股东1相关信息
+              case 'shareholder1_name':
+                if (value) {
+                  shareholders.push({
+                    index: 1,
+                    name: value.trim(),
+                    share: 0,
+                    paid: 0
+                  });
+                }
+                break;
+              case 'shareholder1_share':
+                if (shareholders.length > 0 && shareholders[0].index === 1) {
+                  shareholders[0].share = value ? parseFloat(value) : 0;
+                }
+                break;
+              case 'shareholder1_paid':
+                if (shareholders.length > 0 && shareholders[0].index === 1) {
+                  shareholders[0].paid = value ? parseFloat(value) : 0;
+                }
+                break;
+              // 股东2相关信息
+              case 'shareholder2_name':
+                if (value) {
+                  shareholders.push({
+                    index: 2,
+                    name: value.trim(),
+                    share: 0,
+                    paid: 0
+                  });
+                }
+                break;
+              case 'shareholder2_share':
+                if (shareholders.length > 1 && shareholders[1].index === 2) {
+                  shareholders[1].share = value ? parseFloat(value) : 0;
+                }
+                break;
+              case 'shareholder2_paid':
+                if (shareholders.length > 1 && shareholders[1].index === 2) {
+                  shareholders[1].paid = value ? parseFloat(value) : 0;
+                }
                 break;
             }
           });
@@ -140,7 +187,24 @@ class FinanceController {
           if (companyData.balance === undefined) companyData.balance = 0;
           
           // 创建公司
-          await Company.create(companyData);
+          const companyResult = await Company.create(companyData);
+          
+          // 创建股东信息
+          if (companyResult.success && shareholders.length > 0) {
+            const companyId = companyResult.id;
+            
+            for (const shareholder of shareholders) {
+              if (shareholder.name) {
+                await Shareholder.create({
+                  company_id: companyId,
+                  name: shareholder.name,
+                  share_percentage: shareholder.share,
+                  paid_amount: shareholder.paid
+                });
+              }
+            }
+          }
+          
           successCount++;
           
         } catch (error) {

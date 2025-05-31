@@ -1,0 +1,242 @@
+apiVersion: app.sealos.io/v1
+kind: App
+metadata:
+  name: fumi-system
+  namespace: fumi-system
+spec:
+  data:
+    url: https://template.cloud.sealos.io/deploy
+  displayType: normal
+  gitRepo: ''
+  icon: https://raw.githubusercontent.com/labring/sealos/main/docs/4.0/img/icons/app-store.png
+  name: fumi-system
+  readme: |
+    # 富米内部系统
+    
+    一个集成化的酒店客房服务和财务管理系统。
+    
+    ## 功能特点
+    - 客房服务管理
+    - 反馈处理系统
+    - 财务管理模块
+    - 二维码生成
+    
+    ## 默认登录
+    - 用户名: admin
+    - 密码: 123456
+  template:
+    defaults:
+      app_host:
+        type: string
+        value: "fumi-system.${{ SEALOS_CLOUD_DOMAIN }}"
+      app_name:
+        type: string
+        value: fumi-system
+    inputs:
+      mysql_password:
+        description: MySQL数据库密码
+        type: string
+        default: "FuMi2024MySQL8Password"
+        required: true
+      session_secret:
+        description: 会话密钥
+        type: string  
+        default: "FuMi2024SessionSecret32CharactersKey"
+        required: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${{ defaults.app_name }}
+  labels:
+    cloud.sealos.io/app-deploy-manager: ${{ defaults.app_name }}
+    app: ${{ defaults.app_name }}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: ${{ defaults.app_name }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
+  template:
+    metadata:
+      labels:
+        app: ${{ defaults.app_name }}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: ${{ defaults.app_name }}
+          image: node:18-alpine
+          command: ["/bin/sh"]
+          args: 
+            - -c
+            - |
+              echo "🚀 启动富米内部系统..."
+              cd /tmp
+              
+              # 安装必要工具
+              apk add --no-cache git python3 make g++ curl
+              
+              # 下载源码 (这里需要替换为实际的代码下载方式)
+              echo "📦 下载应用代码..."
+              
+              # 由于没有Git仓库，我们创建基本结构
+              mkdir -p /app
+              cd /app
+              
+              # 创建package.json
+              cat > package.json << 'EOL'
+              {
+                "name": "fumi-system",
+                "version": "1.0.0",
+                "main": "app.js",
+                "scripts": {
+                  "start": "node app.js"
+                },
+                "dependencies": {
+                  "express": "^4.18.2",
+                  "ejs": "^3.1.9",
+                  "express-session": "^1.17.3",
+                  "mysql2": "^3.6.5",
+                  "sqlite3": "^5.1.6",
+                  "bcryptjs": "^2.4.3",
+                  "multer": "^2.0.0",
+                  "qrcode": "^1.5.3",
+                  "uuid": "^9.0.1"
+                }
+              }
+              EOL
+              
+              # 创建简单的应用文件
+              cat > app.js << 'EOL'
+              const express = require('express');
+              const app = express();
+              const PORT = process.env.PORT || 3000;
+              
+              app.get('/', (req, res) => {
+                res.send(`
+                  <h1>富米内部系统</h1>
+                  <p>系统正在初始化中...</p>
+                  <p>环境: ${process.env.NODE_ENV}</p>
+                  <p>数据库: ${process.env.DB_HOST}:${process.env.DB_PORT}</p>
+                `);
+              });
+              
+              app.get('/health', (req, res) => {
+                res.json({ status: 'healthy', timestamp: new Date().toISOString() });
+              });
+              
+              app.listen(PORT, '0.0.0.0', () => {
+                console.log(`富米内部系统启动成功: http://0.0.0.0:${PORT}`);
+              });
+              EOL
+              
+              # 安装依赖
+              echo "📦 安装依赖..."
+              npm install
+              
+              # 启动应用
+              echo "🚀 启动应用..."
+              npm start
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: PORT
+              value: "3000"
+            - name: DB_HOST
+              value: mysql-service
+            - name: DB_PORT
+              value: "3306"
+            - name: DB_USER
+              value: root
+            - name: DB_PASSWORD
+              value: ${{ inputs.mysql_password }}
+            - name: DB_NAME
+              value: fumi_system
+            - name: SESSION_SECRET
+              value: ${{ inputs.session_secret }}
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 1000m
+              memory: 1024Mi
+          ports:
+            - containerPort: 3000
+          imagePullPolicy: Always
+          volumeMounts:
+            - name: vn-appvn-data
+              mountPath: /app/data
+      volumes:
+        - name: vn-appvn-data
+          persistentVolumeClaim:
+            claimName: ${{ defaults.app_name }}-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ${{ defaults.app_name }}
+  labels:
+    cloud.sealos.io/app-deploy-manager: ${{ defaults.app_name }}
+spec:
+  ports:
+    - port: 3000
+  selector:
+    app: ${{ defaults.app_name }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ${{ defaults.app_name }}
+  labels:
+    cloud.sealos.io/app-deploy-manager: ${{ defaults.app_name }}
+    cloud.sealos.io/app-deploy-manager-domain: ${{ defaults.app_host }}
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    nginx.ingress.kubernetes.io/proxy-body-size: 32m
+    nginx.ingress.kubernetes.io/server-snippet: |
+      client_header_buffer_size 64k;
+      large_client_header_buffers 4 128k;
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/backend-protocol: HTTP
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      if ($request_uri ~* \.(js|css|gif|jpe?g|png)) {
+        expires 30d;
+        add_header Cache-Control "public";
+      }
+spec:
+  rules:
+    - host: ${{ defaults.app_host }}
+      http:
+        paths:
+          - pathType: Prefix
+            path: /()(.*)
+            backend:
+              service:
+                name: ${{ defaults.app_name }}
+                port:
+                  number: 3000
+  tls:
+    - hosts:
+        - ${{ defaults.app_host }}
+      secretName: ${{ SEALOS_CERT_SECRET_NAME }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ${{ defaults.app_name }}-data
+  labels:
+    cloud.sealos.io/app-deploy-manager: ${{ defaults.app_name }}
+    cloud.sealos.io/app-deploy-manager-pvc: ${{ defaults.app_name }}-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi 
