@@ -3,11 +3,286 @@ const WechatPermission = require('../models/WechatPermission');
 const Store = require('../models/Store');
 const wechatPermissionService = require('../services/wechatPermissionService');
 const wechatService = require('../services/wechatService');
+const axios = require('axios');
 
 /**
  * 微信交互控制器
  */
 class WechatController {
+
+  /**
+   * 微信网页授权 - 申请入口（自动跳转到微信授权）
+   * GET /wechat/apply
+   */
+  static async apply(req, res) {
+    try {
+      const appId = process.env.WECHAT_APPID;
+      const baseUrl = process.env.WECHAT_BASE_URL || 'http://localhost:3000';
+      const redirectUri = encodeURIComponent(`${baseUrl}/wechat/auth/callback`);
+      const scope = 'snsapi_userinfo'; // 需要用户信息
+      const state = 'apply_permission'; // 标识这是权限申请流程
+
+      if (!appId) {
+        return res.render('wechat/error', {
+          title: '配置错误',
+          message: '微信公众号AppID未配置，请联系管理员',
+          backUrl: '/wechat/openid'
+        });
+      }
+
+      // 构建微信网页授权URL
+      const authUrl = `https://open.weixin.qq.com/connect/oauth2/authorize?appid=${appId}&redirect_uri=${redirectUri}&response_type=code&scope=${scope}&state=${state}#wechat_redirect`;
+
+      console.log('生成授权URL:', authUrl);
+
+      // 自动跳转到微信授权页面
+      res.redirect(authUrl);
+
+    } catch (error) {
+      console.error('申请权限跳转失败:', error);
+      res.render('wechat/error', {
+        title: '系统错误',
+        message: '申请权限时出现错误，请稍后再试',
+        backUrl: '/wechat/openid'
+      });
+    }
+  }
+
+  /**
+   * 微信网页授权回调处理
+   * GET /wechat/auth/callback
+   */
+  static async authCallback(req, res) {
+    try {
+      const { code, state } = req.query;
+
+      console.log('收到授权回调:', { code: code ? 'exists' : 'missing', state });
+
+      if (!code) {
+        return res.render('wechat/error', {
+          title: '授权失败',
+          message: '用户取消授权或授权失败',
+          backUrl: '/wechat/apply'
+        });
+      }
+
+      // 通过code获取access_token
+      const tokenResponse = await axios.get('https://api.weixin.qq.com/sns/oauth2/access_token', {
+        params: {
+          appid: process.env.WECHAT_APPID,
+          secret: process.env.WECHAT_SECRET,
+          code: code,
+          grant_type: 'authorization_code'
+        }
+      });
+
+      console.log('获取token响应:', tokenResponse.data);
+
+      if (tokenResponse.data.errcode) {
+        throw new Error(`获取access_token失败: ${tokenResponse.data.errmsg}`);
+      }
+
+      const { access_token, openid } = tokenResponse.data;
+
+      // 通过access_token获取用户信息
+      const userResponse = await axios.get('https://api.weixin.qq.com/sns/userinfo', {
+        params: {
+          access_token: access_token,
+          openid: openid,
+          lang: 'zh_CN'
+        }
+      });
+
+      console.log('获取用户信息响应:', userResponse.data);
+
+      if (userResponse.data.errcode) {
+        throw new Error(`获取用户信息失败: ${userResponse.data.errmsg}`);
+      }
+
+      const userInfo = userResponse.data;
+
+      // 根据state参数决定跳转目标
+      if (state === 'apply_permission') {
+        // 跳转到权限申请表单，携带用户信息
+        res.redirect(`/wechat/apply/form?openid=${openid}&userinfo=${encodeURIComponent(JSON.stringify(userInfo))}`);
+      } else {
+        // 其他情况跳转到默认页面
+        res.redirect('/wechat/openid');
+      }
+
+    } catch (error) {
+      console.error('微信授权回调处理失败:', error);
+      res.render('wechat/error', {
+        title: '授权处理失败',
+        message: '处理微信授权时出现错误：' + error.message,
+        backUrl: '/wechat/apply'
+      });
+    }
+  }
+
+  /**
+   * 权限申请表单页面
+   * GET /wechat/apply/form
+   */
+  static async applyForm(req, res) {
+    try {
+      const { openid, userinfo } = req.query;
+
+      if (!openid) {
+        return res.redirect('/wechat/apply'); // 重新走授权流程
+      }
+
+      let userInfoObj = null;
+      if (userinfo) {
+        try {
+          userInfoObj = JSON.parse(decodeURIComponent(userinfo));
+        } catch (e) {
+          console.warn('解析用户信息失败:', e);
+        }
+      }
+
+      // 检查是否已有权限申请
+      const existingPermission = await WechatPermission.findByOpenId(openid);
+      
+      // 获取门店列表
+      const { query } = require('../config/database');
+      const stores = await query('SELECT id, name FROM stores ORDER BY name');
+
+      res.render('wechat/apply-form', {
+        title: '申请权限',
+        openid: openid,
+        userInfo: userInfoObj,
+        stores: stores,
+        existingPermission: existingPermission,
+        baseUrl: process.env.WECHAT_BASE_URL || 'http://localhost:3000'
+      });
+
+    } catch (error) {
+      console.error('权限申请表单页面错误:', error);
+      res.render('wechat/error', {
+        title: '页面错误',
+        message: '加载申请表单时出现错误',
+        backUrl: '/wechat/apply'
+      });
+    }
+  }
+
+  /**
+   * 提交权限申请
+   * POST /wechat/apply
+   */
+  static async submitApplication(req, res) {
+    try {
+      const { openid, storeId, realName, phone, reason, userInfo } = req.body;
+
+      if (!openid || !storeId || !realName || !phone) {
+        return res.status(400).json({
+          success: false,
+          message: '请填写完整信息'
+        });
+      }
+
+      // 检查是否已有申请
+      const existingApplication = await WechatPermission.findByOpenId(openid);
+      if (existingApplication) {
+        return res.status(400).json({
+          success: false,
+          message: '您已经提交过申请，请等待审核'
+        });
+      }
+
+      // 验证门店是否存在
+      const { query } = require('../config/database');
+      const store = await query('SELECT id, name FROM stores WHERE id = ?', [storeId]);
+      if (!store || store.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: '选择的门店不存在'
+        });
+      }
+
+      // 创建权限申请
+      const application = await wechatPermissionService.applyPermission({
+        openid,
+        storeId: parseInt(storeId),
+        realName,
+        phone,
+        reason,
+        userInfo: userInfo ? JSON.parse(userInfo) : null
+      });
+
+      if (application.success) {
+        res.json({
+          success: true,
+          message: '申请提交成功，请等待管理员审核'
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: application.message
+        });
+      }
+
+    } catch (error) {
+      console.error('提交权限申请失败:', error);
+      res.status(500).json({
+        success: false,
+        message: '系统错误，请稍后再试'
+      });
+    }
+  }
+
+  /**
+   * 显示OpenID获取指南页面
+   * GET /wechat/openid
+   */
+  static async showOpenIdGuide(req, res) {
+    try {
+      res.render('wechat/openid-guide', {
+        title: '微信配置指南'
+      });
+    } catch (error) {
+      console.error('显示OpenID指南失败:', error);
+      res.status(500).render('error', { 
+        title: '系统错误',
+        message: '页面加载失败',
+        error: { status: 500 }
+      });
+    }
+  }
+
+  /**
+   * 显示用户权限状态页面
+   * GET /wechat/my-permissions
+   */
+  static async showUserPermissions(req, res) {
+    try {
+      const { openid } = req.query;
+      
+      if (!openid) {
+        return res.render('wechat/error', {
+          title: '参数错误',
+          message: '缺少用户标识',
+          backUrl: '/wechat/openid'
+        });
+      }
+
+      const permissions = await WechatPermission.findByOpenId(openid);
+      
+      res.render('wechat/user-permissions', {
+        title: '我的权限',
+        openid,
+        permissions
+      });
+    } catch (error) {
+      console.error('显示用户权限失败:', error);
+      res.status(500).render('error', { 
+        title: '系统错误',
+        message: '页面加载失败',
+        error: { status: 500 }
+      });
+    }
+  }
 
   /**
    * 显示反馈详情页面
@@ -197,209 +472,6 @@ class WechatController {
   }
 
   /**
-   * 显示权限申请页面
-   * GET /wechat/apply
-   */
-  static async showApplyPermission(req, res) {
-    try {
-      const openid = req.query.openid;
-
-      if (!openid) {
-        return res.status(400).render('error', { 
-          title: '访问错误',
-          message: '无效的访问链接',
-          error: { status: 400 }
-        });
-      }
-
-      // 获取用户权限摘要
-      const summary = await wechatPermissionService.getUserPermissionSummary(openid);
-      
-      // 获取所有门店列表
-      const allStores = await Store.getAll();
-
-      res.render('wechat/apply-permission', {
-        openid,
-        summary,
-        stores: allStores,
-        title: '申请权限'
-      });
-    } catch (error) {
-      console.error('显示权限申请页面失败:', error);
-      res.status(500).render('error', { 
-        title: '系统错误',
-        message: '系统错误',
-        error: { status: 500 }
-      });
-    }
-  }
-
-  /**
-   * 处理微信网页授权回调
-   * GET /wechat/auth/callback
-   */
-  static async handleOAuthCallback(req, res) {
-    try {
-      const { code, state } = req.query;
-
-      if (!code) {
-        return res.status(400).render('error', {
-          title: '授权失败',
-          message: '授权被取消或失败',
-          error: { status: 400 }
-        });
-      }
-
-      console.log('收到微信授权回调:', { code, state });
-
-      // 获取授权access_token
-      const tokenResult = await wechatService.getOAuthAccessToken(code);
-      if (!tokenResult.success) {
-        throw new Error(tokenResult.error);
-      }
-
-      const { access_token, openid } = tokenResult.data;
-
-      // 获取用户信息
-      const userInfoResult = await wechatService.getOAuthUserInfo(access_token, openid);
-      if (!userInfoResult.success) {
-        throw new Error(userInfoResult.error);
-      }
-
-      const userInfo = userInfoResult.data;
-      console.log('获取到微信用户信息:', userInfo);
-
-      // 根据state决定跳转逻辑
-      switch (state) {
-        case 'apply_permission':
-          // 权限申请流程：重定向到申请表单页面，携带用户信息
-          const userInfoParam = encodeURIComponent(JSON.stringify(userInfo));
-          res.redirect(`/wechat/apply/form?userInfo=${userInfoParam}`);
-          break;
-        
-        case 'feedback_access':
-          // 反馈访问流程：重定向到反馈详情页面
-          const feedbackId = req.session.pendingFeedbackId || req.query.feedback_id;
-          if (feedbackId) {
-            res.redirect(`/wechat/feedback/${feedbackId}?openid=${openid}`);
-          } else {
-            res.redirect(`/wechat/no-permission?message=${encodeURIComponent('未找到要访问的反馈记录')}`);
-          }
-          break;
-        
-        default:
-          // 默认：跳转到权限申请页面
-          res.redirect(`/wechat/apply/form?userInfo=${userInfoParam}`);
-      }
-
-    } catch (error) {
-      console.error('处理微信网页授权回调失败:', error);
-      res.status(500).render('error', {
-        title: '授权处理失败',
-        message: '系统错误，请重试',
-        error: { status: 500 }
-      });
-    }
-  }
-
-  /**
-   * 显示权限申请表单（包含微信用户信息）
-   * GET /wechat/apply/form
-   */
-  static async showApplyPermissionForm(req, res) {
-    try {
-      const userInfoParam = req.query.userInfo;
-      
-      if (!userInfoParam) {
-        return res.status(400).render('error', {
-          title: '访问错误',
-          message: '缺少用户信息，请重新授权',
-          error: { status: 400 }
-        });
-      }
-
-      let userInfo;
-      try {
-        userInfo = JSON.parse(decodeURIComponent(userInfoParam));
-      } catch (e) {
-        return res.status(400).render('error', {
-          title: '参数错误',
-          message: '用户信息格式错误',
-          error: { status: 400 }
-        });
-      }
-
-      console.log('显示权限申请表单，用户信息:', userInfo);
-
-      // 获取用户权限摘要
-      const summary = await wechatPermissionService.getUserPermissionSummary(userInfo.openid);
-      
-      // 获取所有门店列表
-      const allStores = await Store.getAll();
-
-      res.render('wechat/apply-permission', {
-        userInfo,
-        openid: userInfo.openid, // 向后兼容
-        summary,
-        stores: allStores,
-        title: '申请权限'
-      });
-    } catch (error) {
-      console.error('显示权限申请表单失败:', error);
-      res.status(500).render('error', {
-        title: '系统错误',
-        message: '系统错误',
-        error: { status: 500 }
-      });
-    }
-  }
-
-  /**
-   * 提交权限申请
-   * POST /wechat/apply
-   */
-  static async submitPermissionApplication(req, res) {
-    try {
-      const { openid, storeId, realName, phone, reason, userInfo } = req.body;
-
-      if (!openid || !storeId || !realName || !phone) {
-        return res.status(400).json({ 
-          success: false, 
-          message: '请填写完整信息' 
-        });
-      }
-
-      // 解析用户微信信息
-      let wechatUserInfo = null;
-      if (userInfo) {
-        try {
-          wechatUserInfo = typeof userInfo === 'string' ? JSON.parse(userInfo) : userInfo;
-        } catch (e) {
-          console.warn('解析用户微信信息失败:', e);
-        }
-      }
-
-      // 处理权限申请（包含微信用户信息）
-      const result = await wechatPermissionService.handlePermissionApplication({
-        openid,
-        storeId: parseInt(storeId),
-        realName,
-        phone,
-        reason,
-        wechatUserInfo // 传递微信用户信息
-      });
-
-      res.json(result);
-    } catch (error) {
-      console.error('提交权限申请失败:', error);
-      res.status(500).json({ 
-        success: false, 
-        message: error.message || '申请提交失败' 
-      });
-    }
-  }
-
-  /**
    * 显示状态变更页面
    * GET /wechat/status/:id
    */
@@ -416,7 +488,7 @@ class WechatController {
         });
       }
 
-      // 获取反馈信息
+      // 获取反馈详情
       const feedback = await Feedback.findById(feedbackId);
       if (!feedback) {
         return res.status(404).render('error', { 
@@ -426,34 +498,9 @@ class WechatController {
         });
       }
 
-      // 验证权限
-      const permission = await wechatPermissionService.validateUserPermission(openid, feedback.store_id);
-      if (!permission.hasPermission) {
-        return res.status(403).render('wechat/no-permission', { 
-          message: permission.message 
-        });
-      }
-
-      // 定义可用的状态变更选项
-      const statusOptions = [];
-      
-      if (feedback.status === 'received') {
-        statusOptions.push({ value: 'processing', label: '开始处理', action: 'take' });
-      }
-      
-      if (feedback.status === 'processing' && feedback.handler_openid === openid) {
-        statusOptions.push({ value: 'completed', label: '完成处理', action: 'complete' });
-      }
-      
-      if (permission.isSuperAdmin) {
-        statusOptions.push({ value: 'closed', label: '关闭', action: 'close' });
-      }
-
       res.render('wechat/status-change', {
         feedback,
         openid,
-        permission,
-        statusOptions,
         title: '状态变更'
       });
     } catch (error) {
@@ -467,33 +514,55 @@ class WechatController {
   }
 
   /**
+   * 显示无权限页面
+   * GET /wechat/no-permission
+   */
+  static async showNoPermission(req, res) {
+    try {
+      const message = req.query.message || '您没有权限访问该资源';
+      
+      res.render('wechat/no-permission', {
+        title: '权限不足',
+        message: message
+      });
+    } catch (error) {
+      console.error('显示无权限页面失败:', error);
+      res.status(500).render('error', { 
+        title: '系统错误',
+        message: '页面加载失败',
+        error: { status: 500 }
+      });
+    }
+  }
+
+  /**
    * 获取用户权限信息API
    * GET /wechat/api/permission/:openid
    */
   static async getUserPermission(req, res) {
     try {
       const openid = req.params.openid;
-      const summary = await wechatPermissionService.getUserPermissionSummary(openid);
-      res.json({ success: true, data: summary });
+      
+      if (!openid) {
+        return res.status(400).json({
+          success: false,
+          message: '缺少用户标识'
+        });
+      }
+
+      const permission = await WechatPermission.findByOpenId(openid);
+      
+      res.json({
+        success: true,
+        data: permission
+      });
     } catch (error) {
-      console.error('获取用户权限信息失败:', error);
-      res.status(500).json({ 
-        success: false, 
-        message: '获取权限信息失败' 
+      console.error('获取用户权限失败:', error);
+      res.status(500).json({
+        success: false,
+        message: '获取权限信息失败'
       });
     }
-  }
-
-  /**
-   * 无权限页面
-   * GET /wechat/no-permission
-   */
-  static async showNoPermission(req, res) {
-    const message = req.query.message || '您暂无权限访问此功能';
-    res.render('wechat/no-permission', { 
-      message,
-      title: '无权限' 
-    });
   }
 
   /**
@@ -502,37 +571,30 @@ class WechatController {
    */
   static async showAdminPermissions(req, res) {
     try {
-      const openid = req.query.openid;
-
-      if (!openid) {
-        return res.status(400).render('error', { 
-          title: '访问错误',
-          message: '无效的访问链接',
-          error: { status: 400 }
-        });
-      }
-
+      const { openid } = req.query;
+      
       // 验证管理员权限
-      const permission = await wechatPermissionService.validateUserPermission(openid);
-      if (!permission.isSuperAdmin) {
-        return res.status(403).render('wechat/no-permission', { 
-          message: '仅超级管理员可以访问此页面' 
+      const isAdmin = await wechatPermissionService.isAdmin(openid);
+      if (!isAdmin) {
+        return res.status(403).render('wechat/no-permission', {
+          title: '权限不足',
+          message: '您没有管理员权限'
         });
       }
 
-      // 获取待审核申请列表
-      const pendingRequests = await wechatPermissionService.getPendingApplications(openid);
-
+      // 获取待审核的权限申请
+      const pendingRequests = await WechatPermission.getPendingRequests();
+      
       res.render('wechat/admin-permissions', {
-        openid,
+        title: '权限申请管理',
         requests: pendingRequests,
-        title: '权限审核'
+        adminOpenid: openid
       });
     } catch (error) {
       console.error('显示管理员权限页面失败:', error);
       res.status(500).render('error', { 
         title: '系统错误',
-        message: '系统错误',
+        message: '页面加载失败',
         error: { status: 500 }
       });
     }
@@ -544,31 +606,49 @@ class WechatController {
    */
   static async processPermissionRequest(req, res) {
     try {
-      const requestId = parseInt(req.params.id);
-      const action = req.params.action; // approve or reject
-      const { openid, remarks = '' } = req.body;
+      const requestId = req.params.id;
+      const action = req.params.action; // 'approve' 或 'reject'
+      const { adminOpenid, reason = '' } = req.body;
 
-      if (!openid) {
-        return res.status(400).json({ 
-          success: false, 
-          message: '缺少必要参数' 
+      // 验证管理员权限
+      const isAdmin = await wechatPermissionService.isAdmin(adminOpenid);
+      if (!isAdmin) {
+        return res.status(403).json({
+          success: false,
+          message: '您没有管理员权限'
         });
       }
 
-      // 处理申请
-      const result = await wechatPermissionService.processPermissionRequest(
-        requestId, 
-        action, 
-        openid, 
-        remarks
-      );
+      if (!['approve', 'reject'].includes(action)) {
+        return res.status(400).json({
+          success: false,
+          message: '无效的操作类型'
+        });
+      }
 
-      res.json(result);
+      // 处理权限申请
+      const result = await wechatPermissionService.processPermissionRequest(requestId, action, {
+        adminOpenid,
+        reason
+      });
+
+      if (result.success) {
+        res.json({
+          success: true,
+          message: action === 'approve' ? '申请已批准' : '申请已拒绝'
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: result.message
+        });
+      }
+
     } catch (error) {
       console.error('处理权限申请失败:', error);
-      res.status(500).json({ 
-        success: false, 
-        message: error.message || '处理申请失败' 
+      res.status(500).json({
+        success: false,
+        message: '处理申请失败'
       });
     }
   }
