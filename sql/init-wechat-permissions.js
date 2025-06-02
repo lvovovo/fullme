@@ -9,10 +9,13 @@ const fs = require('fs');
 const path = require('path');
 
 // 数据库配置
+const DB_TYPE = process.env.DB_TYPE || 'sqlite';
+const dbPath = path.join(__dirname, '../data/fumi.db');
+
 const dbConfig = {
-  type: process.env.DB_TYPE || 'sqlite',
+  type: DB_TYPE,
   sqlite: {
-    path: process.env.DB_PATH || './database/fumi_service.db'
+    path: dbPath
   },
   mysql: {
     host: process.env.DB_HOST || 'localhost',

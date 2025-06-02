@@ -64,44 +64,80 @@ class WechatPermissionService {
   /**
    * 处理权限申请
    * @param {Object} applicationData - 申请数据
-   * @returns {Promise<Object>} 申请结果
+   * @param {string} applicationData.openid - 用户OpenID
+   * @param {number} applicationData.storeId - 门店ID
+   * @param {string} applicationData.realName - 真实姓名
+   * @param {string} applicationData.phone - 联系电话
+   * @param {string} applicationData.reason - 申请原因
+   * @param {Object} applicationData.wechatUserInfo - 微信用户信息
+   * @returns {Promise<Object>} 处理结果
    */
   async handlePermissionApplication(applicationData) {
     try {
-      const { openid, storeId, realName, phone, reason } = applicationData;
+      const { openid, storeId, realName, phone, reason, wechatUserInfo } = applicationData;
 
-      // 验证门店是否存在
-      const store = await Store.findById(storeId);
-      if (!store) {
-        throw new Error('指定的门店不存在');
+      // 检查是否已有该门店的权限
+      const existingPermission = await WechatPermission.findByOpenidAndStore(openid, storeId);
+      if (existingPermission) {
+        if (existingPermission.status === 'approved') {
+          return {
+            success: false,
+            message: '您已拥有该门店权限'
+          };
+        } else if (existingPermission.status === 'pending') {
+          return {
+            success: false,
+            message: '您的申请正在审核中，请耐心等待'
+          };
+        }
       }
 
-      // 验证申请数据
-      if (!realName || !phone) {
-        throw new Error('真实姓名和联系电话为必填项');
+      // 检查是否有待处理的申请
+      const pendingRequest = await WechatPermission.findPendingRequest(openid, storeId);
+      if (pendingRequest) {
+        return {
+          success: false,
+          message: '您已提交过申请，请等待审核结果'
+        };
       }
 
-      // 提交申请
-      const requestId = await WechatPermission.applyPermission({
+      // 创建权限申请记录（包含微信用户信息）
+      const applicationId = await WechatPermission.create({
         openid,
-        storeId,
-        realName,
+        nickname: wechatUserInfo?.nickname || null,
+        avatar_url: wechatUserInfo?.avatar_url || null,
+        gender: wechatUserInfo?.gender || 0,
+        city: wechatUserInfo?.city || null,
+        province: wechatUserInfo?.province || null,
+        country: wechatUserInfo?.country || null,
+        store_id: storeId,
+        real_name: realName,
         phone,
-        reason
+        reason,
+        status: 'pending'
       });
 
-      // 通知超级管理员有新的权限申请
-      await this.notifyNewPermissionRequest(requestId, {
-        applicantName: realName,
-        storeName: store.name,
+      // 同时创建申请记录到历史表
+      await WechatPermission.createRequest({
+        openid,
+        nickname: wechatUserInfo?.nickname || null,
+        avatar_url: wechatUserInfo?.avatar_url || null,
+        store_id: storeId,
+        real_name: realName,
         phone,
-        reason
+        reason,
+        status: 'pending'
       });
+
+      console.log(`权限申请已提交: OpenID=${openid}, Store=${storeId}, Name=${realName}`);
+
+      // TODO: 发送通知给管理员
+      // await this.notifyAdmins(applicationId, storeId);
 
       return {
         success: true,
-        requestId,
-        message: '权限申请已提交，请等待管理员审核'
+        message: '申请提交成功，请等待管理员审核',
+        applicationId
       };
     } catch (error) {
       console.error('处理权限申请失败:', error);

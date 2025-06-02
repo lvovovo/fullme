@@ -215,10 +215,36 @@ router.post('/feedback/:id/take', WechatController.takeFeedbackOrder);
 router.post('/feedback/:id/complete', WechatController.completeFeedback);
 
 /**
- * 权限申请页面
+ * 权限申请入口页面（需要微信网页授权）
  * GET /wechat/apply
  */
-router.get('/apply', WechatController.showApplyPermission);
+router.get('/apply', (req, res) => {
+  // 检查是否已经有授权信息
+  if (req.query.openid) {
+    // 向后兼容：如果有openid参数，直接显示申请页面
+    return WechatController.showApplyPermission(req, res);
+  }
+
+  // 需要微信网页授权
+  const redirectUri = `${req.protocol}://${req.get('host')}/wechat/auth/callback`;
+  const state = 'apply_permission'; // 标识这是权限申请流程
+  const authUrl = wechatService.getOAuthURL(redirectUri, 'snsapi_userinfo', state);
+  
+  console.log('重定向到微信授权页面:', authUrl);
+  res.redirect(authUrl);
+});
+
+/**
+ * 微信网页授权回调
+ * GET /wechat/auth/callback
+ */
+router.get('/auth/callback', WechatController.handleOAuthCallback);
+
+/**
+ * 权限申请页面（已授权）
+ * GET /wechat/apply/form
+ */
+router.get('/apply/form', WechatController.showApplyPermissionForm);
 
 /**
  * 提交权限申请

@@ -11,6 +11,7 @@ class WechatService {
     this.accessToken = null;
     this.tokenExpireTime = 0;
     this.baseURL = 'https://api.weixin.qq.com/cgi-bin';
+    this.oauthBaseURL = 'https://api.weixin.qq.com/sns';
   }
 
   /**
@@ -419,6 +420,162 @@ class WechatService {
       hour: '2-digit',
       minute: '2-digit'
     });
+  }
+
+  /**
+   * 获取微信网页授权URL
+   * @param {string} redirectUri - 授权后重定向的URI
+   * @param {string} scope - 授权作用域 (snsapi_base | snsapi_userinfo)
+   * @param {string} state - 用于保持请求和回调的状态，授权后原样返回
+   * @returns {string} 授权URL
+   */
+  getOAuthURL(redirectUri, scope = 'snsapi_userinfo', state = 'state') {
+    const encodedRedirectUri = encodeURIComponent(redirectUri);
+    return `https://open.weixin.qq.com/connect/oauth2/authorize?appid=${wechatConfig.appId}&redirect_uri=${encodedRedirectUri}&response_type=code&scope=${scope}&state=${state}#wechat_redirect`;
+  }
+
+  /**
+   * 通过授权码获取网页授权access_token
+   * @param {string} code - 授权码
+   * @returns {Promise<Object>} 包含access_token和openid等信息
+   */
+  async getOAuthAccessToken(code) {
+    try {
+      const response = await axios.get(`${this.oauthBaseURL}/oauth2/access_token`, {
+        params: {
+          appid: wechatConfig.appId,
+          secret: wechatConfig.appSecret,
+          code: code,
+          grant_type: 'authorization_code'
+        },
+        timeout: wechatConfig.api.timeout
+      });
+
+      if (response.data.access_token) {
+        return {
+          success: true,
+          data: response.data
+        };
+      } else {
+        throw new Error(`获取网页授权access_token失败: ${response.data.errmsg}`);
+      }
+    } catch (error) {
+      console.error('获取网页授权access_token失败:', error.message);
+      return {
+        success: false,
+        error: error.message
+      };
+    }
+  }
+
+  /**
+   * 获取微信用户信息
+   * @param {string} accessToken - 网页授权access_token
+   * @param {string} openid - 用户openid
+   * @returns {Promise<Object>} 用户信息
+   */
+  async getOAuthUserInfo(accessToken, openid) {
+    try {
+      const response = await axios.get(`${this.oauthBaseURL}/userinfo`, {
+        params: {
+          access_token: accessToken,
+          openid: openid,
+          lang: 'zh_CN'
+        },
+        timeout: wechatConfig.api.timeout
+      });
+
+      if (response.data.openid) {
+        return {
+          success: true,
+          data: {
+            openid: response.data.openid,
+            nickname: response.data.nickname,
+            avatar_url: response.data.headimgurl,
+            gender: response.data.sex || 0,
+            city: response.data.city || '',
+            province: response.data.province || '',
+            country: response.data.country || ''
+          }
+        };
+      } else {
+        throw new Error(`获取用户信息失败: ${response.data.errmsg}`);
+      }
+    } catch (error) {
+      console.error('获取微信用户信息失败:', error.message);
+      return {
+        success: false,
+        error: error.message
+      };
+    }
+  }
+
+  /**
+   * 检查网页授权access_token是否有效
+   * @param {string} accessToken - 网页授权access_token
+   * @param {string} openid - 用户openid
+   * @returns {Promise<boolean>} 是否有效
+   */
+  async checkOAuthAccessToken(accessToken, openid) {
+    try {
+      const response = await axios.get(`${this.oauthBaseURL}/auth`, {
+        params: {
+          access_token: accessToken,
+          openid: openid
+        },
+        timeout: wechatConfig.api.timeout
+      });
+
+      return response.data.errcode === 0;
+    } catch (error) {
+      console.error('检查网页授权access_token失败:', error.message);
+      return false;
+    }
+  }
+
+  /**
+   * 通过openid获取用户基本信息（需要用户关注公众号）
+   * @param {string} openid - 用户openid
+   * @returns {Promise<Object>} 用户信息
+   */
+  async getUserBasicInfo(openid) {
+    try {
+      const accessToken = await this.getAccessToken();
+      
+      const response = await axios.get(`${this.baseURL}/user/info`, {
+        params: {
+          access_token: accessToken,
+          openid: openid,
+          lang: 'zh_CN'
+        },
+        timeout: wechatConfig.api.timeout
+      });
+
+      if (response.data.openid) {
+        return {
+          success: true,
+          data: {
+            openid: response.data.openid,
+            nickname: response.data.nickname,
+            avatar_url: response.data.headimgurl,
+            gender: response.data.sex || 0,
+            city: response.data.city || '',
+            province: response.data.province || '',
+            country: response.data.country || '',
+            subscribe: response.data.subscribe === 1,
+            subscribe_time: response.data.subscribe_time
+          }
+        };
+      } else {
+        throw new Error(`获取用户基本信息失败: ${response.data.errmsg}`);
+      }
+    } catch (error) {
+      console.error('获取微信用户基本信息失败:', error.message);
+      return {
+        success: false,
+        error: error.message
+      };
+    }
   }
 }
 

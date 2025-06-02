@@ -272,6 +272,90 @@ class WechatPermission {
       throw error;
     }
   }
+
+  /**
+   * 创建权限申请记录
+   * @param {Object} data - 申请数据
+   * @returns {Promise<number>} 创建的记录ID
+   */
+  static async create(data) {
+    const {
+      openid, nickname, avatar_url, gender, city, province, country,
+      store_id, real_name, phone, reason, status
+    } = data;
+
+    const sql = `
+      INSERT INTO wechat_permissions (
+        openid, nickname, avatar_url, gender, city, province, country,
+        store_id, real_name, phone, reason, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `;
+
+    const result = await query(sql, [
+      openid, nickname, avatar_url, gender, city, province, country,
+      store_id, real_name, phone, reason, status
+    ]);
+
+    return result.insertId || result.lastInsertRowid;
+  }
+
+  /**
+   * 创建权限申请历史记录
+   * @param {Object} data - 申请数据
+   * @returns {Promise<number>} 创建的记录ID
+   */
+  static async createRequest(data) {
+    const {
+      openid, nickname, avatar_url,
+      store_id, real_name, phone, reason, status
+    } = data;
+
+    const sql = `
+      INSERT INTO permission_requests (
+        openid, nickname, avatar_url,
+        store_id, real_name, phone, reason, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `;
+
+    const result = await query(sql, [
+      openid, nickname, avatar_url,
+      store_id, real_name, phone, reason, status
+    ]);
+
+    return result.insertId || result.lastInsertRowid;
+  }
+
+  /**
+   * 根据OpenID和门店ID查找权限记录
+   * @param {string} openid - 用户OpenID
+   * @param {number} storeId - 门店ID
+   * @returns {Promise<Object|null>} 权限记录
+   */
+  static async findByOpenidAndStore(openid, storeId) {
+    const sql = `
+      SELECT * FROM wechat_permissions 
+      WHERE openid = ? AND store_id = ?
+    `;
+
+    const results = await query(sql, [openid, storeId]);
+    return results.length > 0 ? results[0] : null;
+  }
+
+  /**
+   * 查找待处理的权限申请
+   * @param {string} openid - 用户OpenID
+   * @param {number} storeId - 门店ID
+   * @returns {Promise<Object|null>} 申请记录
+   */
+  static async findPendingRequest(openid, storeId) {
+    const sql = `
+      SELECT * FROM permission_requests 
+      WHERE openid = ? AND store_id = ? AND status = 'pending'
+    `;
+
+    const results = await query(sql, [openid, storeId]);
+    return results.length > 0 ? results[0] : null;
+  }
 }
 
 module.exports = WechatPermission; 

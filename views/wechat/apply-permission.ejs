@@ -8,140 +8,120 @@
 </head>
 <body>
     <div class="container">
-        <!-- 页面头部 -->
-        <div class="header">
-            <h1 class="title">权限申请</h1>
-        </div>
-
-        <!-- 当前权限状态 -->
-        <% if (summary.permissions && summary.permissions.length > 0) { %>
-        <div class="card permission-status">
-            <div class="card-header">
-                <h3>当前权限</h3>
+        <!-- 用户信息卡片 -->
+        <% if (typeof userInfo !== 'undefined' && userInfo) { %>
+        <div class="user-info-card">
+            <div class="user-avatar">
+                <% if (userInfo.avatar_url) { %>
+                    <img src="<%= userInfo.avatar_url %>" alt="用户头像" />
+                <% } else { %>
+                    <div class="avatar-placeholder">👤</div>
+                <% } %>
             </div>
-            <div class="card-body">
-                <% summary.permissions.forEach(permission => { %>
-                <div class="permission-item">
-                    <div class="permission-info">
-                        <span class="store-name"><%= permission.store_name %></span>
-                        <span class="permission-status status-<%= permission.status %>">
-                            <%= permission.status === 'approved' ? '已授权' : 
-                                permission.status === 'pending' ? '待审核' : '已拒绝' %>
-                        </span>
-                    </div>
-                    <% if (permission.approved_at) { %>
-                    <div class="permission-time">
-                        授权时间：<%= new Date(permission.approved_at).toLocaleString('zh-CN') %>
-                    </div>
+            <div class="user-details">
+                <h3><%= userInfo.nickname || '微信用户' %></h3>
+                <p class="user-location">
+                    <% if (userInfo.province || userInfo.city) { %>
+                        📍 <%= userInfo.province %><%= userInfo.city %>
+                    <% } else { %>
+                        📍 位置信息未获取
                     <% } %>
-                </div>
-                <% }); %>
+                </p>
+            </div>
+            <div class="wechat-verified">
+                <span class="verified-badge">✓ 微信认证</span>
             </div>
         </div>
         <% } %>
 
-        <!-- 待审核申请 -->
-        <% if (summary.pendingRequests && summary.pendingRequests.length > 0) { %>
-        <div class="card pending-requests">
-            <div class="card-header">
-                <h3>待审核申请</h3>
-            </div>
-            <div class="card-body">
-                <% summary.pendingRequests.forEach(request => { %>
-                <div class="request-item">
-                    <div class="request-info">
-                        <span class="store-name"><%= request.store_name %></span>
-                        <span class="request-status">待审核</span>
-                    </div>
-                    <div class="request-details">
-                        <div>申请人：<%= request.real_name %></div>
-                        <div>联系方式：<%= request.phone %></div>
-                        <div>申请时间：<%= new Date(request.created_at).toLocaleString('zh-CN') %></div>
-                        <% if (request.reason) { %>
-                        <div>申请原因：<%= request.reason %></div>
-                        <% } %>
-                    </div>
-                </div>
-                <% }); %>
-            </div>
-        </div>
-        <% } %>
+        <h1>申请权限</h1>
 
-        <!-- 申请新权限 -->
-        <div class="card apply-form">
-            <div class="card-header">
-                <h3>申请新权限</h3>
-            </div>
-            <div class="card-body">
-                <form id="applyForm">
-                    <div class="form-group">
-                        <label for="storeId">选择门店：</label>
-                        <select id="storeId" class="form-control" required>
-                            <option value="">请选择门店</option>
+        <!-- 申请新权限表单 -->
+        <div class="apply-section">
+            <h2>申请新权限</h2>
+            
+            <form id="applyForm">
+                <!-- 隐藏字段 -->
+                <input type="hidden" name="openid" value="<%= openid %>" />
+                <% if (typeof userInfo !== 'undefined' && userInfo) { %>
+                <input type="hidden" name="userInfo" value="<%= encodeURIComponent(JSON.stringify(userInfo)) %>" />
+                <% } %>
+
+                <div class="form-group">
+                    <label for="storeId">选择门店:</label>
+                    <select id="storeId" name="storeId" required>
+                        <option value="">请选择门店</option>
+                        <% if (stores && stores.length > 0) { %>
                             <% stores.forEach(store => { %>
-                            <% 
-                                // 检查是否已有权限或待审核申请
-                                const hasPermission = summary.permissions && summary.permissions.find(p => p.store_id == store.id);
-                                const hasPendingRequest = summary.pendingRequests && summary.pendingRequests.find(r => r.store_id == store.id);
-                                const isDisabled = hasPermission || hasPendingRequest;
-                            %>
-                            <option value="<%= store.id %>" <%= isDisabled ? 'disabled' : '' %>>
-                                <%= store.name %>
-                                <%= hasPermission ? '（已有权限）' : hasPendingRequest ? '（申请中）' : '' %>
-                            </option>
-                            <% }); %>
-                        </select>
-                    </div>
+                                <option value="<%= store.id %>"><%= store.name %></option>
+                            <% }) %>
+                        <% } %>
+                    </select>
+                </div>
 
-                    <div class="form-group">
-                        <label for="realName">真实姓名：</label>
-                        <input type="text" id="realName" class="form-control" placeholder="请输入您的真实姓名" required>
-                    </div>
+                <div class="form-group">
+                    <label for="realName">真实姓名:</label>
+                    <input type="text" id="realName" name="realName" required placeholder="请输入您的真实姓名" />
+                </div>
 
-                    <div class="form-group">
-                        <label for="phone">联系电话：</label>
-                        <input type="tel" id="phone" class="form-control" placeholder="请输入您的联系电话" required>
-                    </div>
+                <div class="form-group">
+                    <label for="phone">联系电话:</label>
+                    <input type="tel" id="phone" name="phone" required placeholder="请输入您的联系电话" />
+                </div>
 
-                    <div class="form-group">
-                        <label for="reason">申请原因（可选）：</label>
-                        <textarea id="reason" class="form-control" rows="3" placeholder="请简述申请权限的原因..."></textarea>
-                    </div>
+                <div class="form-group">
+                    <label for="reason">申请原因 (可选):</label>
+                    <textarea id="reason" name="reason" rows="3" placeholder="请简单说明申请权限的原因..."></textarea>
+                </div>
 
-                    <div class="actions">
-                        <button type="submit" class="btn btn-primary">提交申请</button>
-                    </div>
-                </form>
-            </div>
+                <button type="submit" class="btn btn-primary">提交申请</button>
+            </form>
         </div>
 
-        <!-- 说明信息 -->
-        <div class="card info-card">
-            <div class="card-header">
-                <h3>申请说明</h3>
+        <!-- 权限状态 -->
+        <% if (summary && (summary.storeCount > 0 || summary.pendingRequests > 0)) { %>
+        <div class="permission-status">
+            <h2>权限状态</h2>
+            
+            <div class="status-summary">
+                <div class="status-item">
+                    <span class="status-label">已授权门店:</span>
+                    <span class="status-value"><%= summary.storeCount %> 个</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">待审核申请:</span>
+                    <span class="status-value"><%= summary.pendingRequests %> 个</span>
+                </div>
             </div>
-            <div class="card-body">
-                <ul class="info-list">
-                    <li>提交申请后，需要等待管理员审核通过</li>
-                    <li>申请通过后，您将能够接收该门店的反馈通知</li>
-                    <li>请确保联系信息真实有效，以便管理员核实身份</li>
-                    <li>如有疑问，请联系系统管理员</li>
+
+            <% if (summary.stores && summary.stores.length > 0) { %>
+            <div class="authorized-stores">
+                <h3>已授权门店</h3>
+                <ul class="store-list">
+                    <% summary.stores.forEach(store => { %>
+                    <li class="store-item">
+                        <span class="store-name"><%= store.name %></span>
+                        <% if (store.approvedAt) { %>
+                        <span class="approved-date">授权时间: <%= new Date(store.approvedAt).toLocaleDateString('zh-CN') %></span>
+                        <% } %>
+                    </li>
+                    <% }) %>
                 </ul>
             </div>
-        </div>
-
-        <!-- 管理员入口 -->
-        <% if (summary.isSuperAdmin) { %>
-        <div class="card admin-section">
-            <div class="card-header">
-                <h3>管理员功能</h3>
-            </div>
-            <div class="card-body">
-                <p>您是系统管理员，可以审核权限申请。</p>
-                <a href="/wechat/admin/permissions?openid=<%= openid %>" class="btn btn-secondary">审核权限申请</a>
-            </div>
+            <% } %>
         </div>
         <% } %>
+
+        <!-- 申请说明 -->
+        <div class="apply-help">
+            <h3>申请说明</h3>
+            <ul>
+                <li>提交申请后，商家管理员会收到审核通知</li>
+                <li>申请通过后，您将能够收到对应门店的客房反馈信息</li>
+                <li>审核期限通常为1-2个工作日，请耐心等待</li>
+                <li>如有疑问，请联系系统管理员</li>
+            </ul>
+        </div>
     </div>
 
     <!-- 加载中遮罩 -->
@@ -156,6 +136,10 @@
             openid: '<%= openid %>'
         };
 
+        <% if (typeof userInfo !== 'undefined' && userInfo) { %>
+        pageData.userInfo = <%- JSON.stringify(userInfo) %>;
+        <% } %>
+
         // 表单提交
         document.getElementById('applyForm').addEventListener('submit', function(e) {
             e.preventDefault();
@@ -167,6 +151,11 @@
                 phone: document.getElementById('phone').value.trim(),
                 reason: document.getElementById('reason').value.trim()
             };
+
+            // 如果有微信用户信息，添加到表单数据
+            if (pageData.userInfo) {
+                formData.userInfo = pageData.userInfo;
+            }
 
             // 验证表单
             if (!formData.storeId) {
@@ -227,5 +216,85 @@
             document.getElementById('loadingOverlay').style.display = 'none';
         }
     </script>
+
+    <style>
+        /* 用户信息卡片样式 */
+        .user-info-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .user-avatar {
+            flex-shrink: 0;
+        }
+
+        .user-avatar img {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: 3px solid rgba(255,255,255,0.3);
+            object-fit: cover;
+        }
+
+        .avatar-placeholder {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            border: 3px solid rgba(255,255,255,0.3);
+        }
+
+        .user-details {
+            flex: 1;
+        }
+
+        .user-details h3 {
+            margin: 0 0 8px 0;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .user-location {
+            margin: 0;
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .wechat-verified {
+            flex-shrink: 0;
+        }
+
+        .verified-badge {
+            background: rgba(255,255,255,0.2);
+            padding: 6px 12px;
+            border-radius: 16px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        /* 响应式优化 */
+        @media (max-width: 480px) {
+            .user-info-card {
+                flex-direction: column;
+                text-align: center;
+                gap: 12px;
+            }
+            
+            .user-details h3 {
+                margin-bottom: 4px;
+            }
+        }
+    </style>
 </body>
 </html> 

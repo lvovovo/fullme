@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link rel="stylesheet" href="/css/wechat.css">
+</head>
+<body>
+    <div class="container">
+        <!-- 页面头部 -->
+        <div class="header">
+            <h1 class="title">状态变更</h1>
+            <div class="status-badge status-<%= feedback.status %>">
+                <%= feedback.status === 'received' ? '待处理' : 
+                    feedback.status === 'processing' ? '处理中' : 
+                    feedback.status === 'completed' ? '已完成' : '已关闭' %>
+            </div>
+        </div>
+
+        <!-- 反馈基本信息 -->
+        <div class="card feedback-info">
+            <div class="card-header">
+                <h3>反馈信息</h3>
+            </div>
+            <div class="card-body">
+                <div class="info-row">
+                    <label>投诉人：</label>
+                    <span><%= feedback.store_name %>-<%= feedback.room_number %></span>
+                </div>
+                <div class="info-row">
+                    <label>联系方式：</label>
+                    <span><%= feedback.contact || '未留联系方式' %></span>
+                </div>
+                <div class="info-row">
+                    <label>提交时间：</label>
+                    <span><%= new Date(feedback.created_at).toLocaleString('zh-CN') %></span>
+                </div>
+                <div class="info-row content">
+                    <label>投诉内容：</label>
+                    <p><%= feedback.content %></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 状态变更选项 -->
+        <% if (statusOptions && statusOptions.length > 0) { %>
+        <div class="card status-options">
+            <div class="card-header">
+                <h3>可执行操作</h3>
+            </div>
+            <div class="card-body">
+                <% statusOptions.forEach(option => { %>
+                <div class="status-option" data-action="<%= option.action %>" data-value="<%= option.value %>">
+                    <div class="option-info">
+                        <span class="option-label"><%= option.label %></span>
+                        <span class="option-desc">
+                            <%= option.value === 'processing' ? '开始处理这个反馈' : 
+                                option.value === 'completed' ? '标记为已完成' : 
+                                option.value === 'closed' ? '关闭这个反馈' : '' %>
+                        </span>
+                    </div>
+                    <button class="btn btn-primary" onclick="changeStatus('<%= option.action %>', '<%= option.value %>')">
+                        <%= option.label %>
+                    </button>
+                </div>
+                <% }); %>
+            </div>
+        </div>
+        <% } else { %>
+        <div class="card no-options">
+            <div class="card-body">
+                <div class="empty-state">
+                    <div class="empty-icon">🔒</div>
+                    <h3>暂无可执行操作</h3>
+                    <p>当前状态下没有可执行的操作，或您没有相应权限</p>
+                </div>
+            </div>
+        </div>
+        <% } %>
+
+        <!-- 操作说明 -->
+        <div class="card info-card">
+            <div class="card-header">
+                <h3>操作说明</h3>
+            </div>
+            <div class="card-body">
+                <ul class="info-list">
+                    <li>接单：开始处理反馈，状态变更为"处理中"</li>
+                    <li>完成：标记反馈已处理完成</li>
+                    <li>关闭：强制关闭反馈（仅管理员可操作）</li>
+                    <li>状态变更后将自动发送通知消息</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 返回按钮 -->
+        <div class="actions">
+            <a href="/wechat/feedback/<%= feedback.id %>?openid=<%= openid %>" class="btn btn-secondary">
+                返回详情
+            </a>
+        </div>
+    </div>
+
+    <!-- 确认弹窗 -->
+    <div id="confirmModal" class="modal">
+        <div class="modal-content">
+            <h3 id="confirmTitle">确认操作</h3>
+            <p id="confirmMessage">确认要执行此操作吗？</p>
+            <div class="form-group" id="nameInputGroup" style="display: none;">
+                <label for="handlerName">您的姓名：</label>
+                <input type="text" id="handlerName" class="form-control" placeholder="请输入您的姓名" required>
+            </div>
+            <div class="form-group">
+                <label for="operationRemarks">备注（可选）：</label>
+                <textarea id="operationRemarks" class="form-control" rows="3" placeholder="请输入操作备注..."></textarea>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal('confirmModal')">取消</button>
+                <button class="btn btn-primary" id="confirmBtn" onclick="confirmOperation()">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 加载中遮罩 -->
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="spinner"></div>
+        <p>处理中...</p>
+    </div>
+
+    <script src="/js/wechat.js"></script>
+    <script>
+        // 页面数据
+        const pageData = {
+            feedbackId: '<%= feedback.id %>',
+            openid: '<%= openid %>'
+        };
+
+        let currentAction = null;
+        let currentStatus = null;
+
+        // 状态变更
+        function changeStatus(action, status) {
+            currentAction = action;
+            currentStatus = status;
+
+            const actionText = getActionText(action);
+            document.getElementById('confirmTitle').textContent = `确认${actionText}`;
+            document.getElementById('confirmMessage').textContent = `确认要${actionText}这个反馈吗？`;
+            
+            // 如果是接单操作，显示姓名输入框
+            const nameInputGroup = document.getElementById('nameInputGroup');
+            if (action === 'take') {
+                nameInputGroup.style.display = 'block';
+                document.getElementById('handlerName').required = true;
+            } else {
+                nameInputGroup.style.display = 'none';
+                document.getElementById('handlerName').required = false;
+            }
+
+            showModal('confirmModal');
+        }
+
+        // 确认操作
+        function confirmOperation() {
+            const remarks = document.getElementById('operationRemarks').value.trim();
+            const handlerName = document.getElementById('handlerName').value.trim();
+
+            // 验证必填字段
+            if (currentAction === 'take' && !handlerName) {
+                alert('请输入您的姓名');
+                return;
+            }
+
+            const requestData = {
+                status: currentStatus,
+                handlerOpenid: pageData.openid,
+                handlerName: handlerName || '处理人',
+                remarks: remarks
+            };
+
+            showLoading();
+            
+            fetch(`/guest-service/feedback/${pageData.feedbackId}/status`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(requestData)
+            })
+            .then(response => response.json())
+            .then(data => {
+                hideLoading();
+                if (data.success) {
+                    alert('操作成功！');
+                    // 返回详情页面
+                    window.location.href = `/wechat/feedback/${pageData.feedbackId}?openid=${pageData.openid}`;
+                } else {
+                    alert(data.message || '操作失败');
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                console.error('操作失败:', error);
+                alert('操作失败，请重试');
+            });
+
+            closeModal('confirmModal');
+        }
+
+        // 获取操作文本
+        function getActionText(action) {
+            switch (action) {
+                case 'take': return '接单';
+                case 'complete': return '完成';
+                case 'close': return '关闭';
+                default: return '操作';
+            }
+        }
+
+        // 模态窗口控制
+        function showModal(modalId) {
+            document.getElementById(modalId).style.display = 'flex';
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+            // 清空表单
+            if (modalId === 'confirmModal') {
+                document.getElementById('operationRemarks').value = '';
+                document.getElementById('handlerName').value = '';
+            }
+        }
+
+        // 加载状态控制
+        function showLoading() {
+            document.getElementById('loadingOverlay').style.display = 'flex';
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingOverlay').style.display = 'none';
+        }
+
+        // 点击模态窗口外部关闭
+        window.onclick = function(event) {
+            const modals = document.querySelectorAll('.modal');
+            modals.forEach(modal => {
+                if (event.target === modal) {
+                    modal.style.display = 'none';
+                }
+            });
+        }
+    </script>
+
+    <style>
+        .status-options .status-option {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            background: #fafafa;
+        }
+
+        .option-info {
+            flex: 1;
+        }
+
+        .option-label {
+            font-weight: 600;
+            color: #333;
+            display: block;
+            margin-bottom: 3px;
+        }
+
+        .option-desc {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .status-option .btn {
+            min-width: 80px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        .empty-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+
+        .empty-state h3 {
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .empty-state p {
+            color: #999;
+            font-size: 14px;
+        }
+
+        @media (max-width: 480px) {
+            .status-option {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .status-option .btn {
+                width: 100%;
+                margin-top: 10px;
+            }
+        }
+    </style>
+</body>
+</html> 
