@@ -77,14 +77,32 @@ class Room {
     try {
       const sql = `
         SELECT r.*, s.name as store_name
-        FROM rooms r
+        FROM qr_codes qr
+        INNER JOIN rooms r ON qr.room_id = r.id
         INNER JOIN stores s ON r.store_id = s.id
-        WHERE r.qr_code_data = ?
+        WHERE qr.qr_code = ? AND qr.status = 'active'
       `;
       const rooms = await query(sql, [token]);
       return rooms.length > 0 ? rooms[0] : null;
     } catch (error) {
       console.error('根据令牌查找房间失败:', error);
+      throw error;
+    }
+  }
+
+  // 根据门店ID和房间号查找房间（新增）
+  static async findByStoreAndRoom(storeId, roomNumber) {
+    try {
+      const sql = `
+        SELECT r.*, s.name as store_name
+        FROM rooms r
+        INNER JOIN stores s ON r.store_id = s.id
+        WHERE r.store_id = ? AND r.room_number = ?
+      `;
+      const rooms = await query(sql, [storeId, roomNumber]);
+      return rooms.length > 0 ? rooms[0] : null;
+    } catch (error) {
+      console.error('根据门店和房间号查找房间失败:', error);
       throw error;
     }
   }
@@ -191,7 +209,7 @@ class Room {
   }
 
   // 生成房间二维码
-  static async generateQRCode(roomId) {
+  static async generateQRCode(roomId, baseUrl = null) {
     try {
       const room = await this.findById(roomId);
       if (!room) {
@@ -200,8 +218,9 @@ class Room {
 
       // 生成唯一的二维码数据
       const qrCodeData = uuidv4();
-      const baseUrl = process.env.BASE_URL || 'http://localhost:3000';
-      const feedbackUrl = `${baseUrl}/public/feedback/${qrCodeData}`;
+      // 使用传入的baseUrl，如果没有则使用环境变量，最后回退到localhost
+      const finalBaseUrl = baseUrl || process.env.BASE_URL || 'http://localhost:3000';
+      const feedbackUrl = `${finalBaseUrl}/public/feedback/${qrCodeData}`;
 
       // 生成二维码图片
       const qrCodeImage = await QRCode.toDataURL(feedbackUrl, {
@@ -212,6 +231,27 @@ class Room {
           light: '#FFFFFF'
         }
       });
+
+      // 检查是否已存在该房间的二维码
+      const existingQR = await query(`
+        SELECT id FROM qr_codes 
+        WHERE room_id = ? AND status = 'active'
+      `, [roomId]);
+
+      if (existingQR.length > 0) {
+        // 更新现有二维码
+        await query(`
+          UPDATE qr_codes 
+          SET qr_code = ?, updated_at = CURRENT_TIMESTAMP 
+          WHERE room_id = ? AND status = 'active'
+        `, [qrCodeData, roomId]);
+      } else {
+        // 创建新的二维码记录（无过期时间）
+        await query(`
+          INSERT INTO qr_codes (qr_code, room_id, store_id, status, created_at, updated_at) 
+          VALUES (?, ?, ?, 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        `, [qrCodeData, roomId, room.store_id]);
+      }
 
       // 更新房间的二维码数据
       const updateSql = `
@@ -236,7 +276,7 @@ class Room {
   }
 
   // 批量生成二维码
-  static async generateBatchQRCodes(roomIds, baseUrl) {
+  static async generateBatchQRCodes(roomIds, baseUrl = null) {
     try {
       const qrDataList = [];
       
@@ -294,6 +334,33 @@ class Room {
       return true;
     } catch (error) {
       console.error('批量更新房间状态失败:', error);
+      throw error;
+    }
+  }
+
+  // 重新生成房间二维码
+  static async regenerateQRCode(roomId, baseUrl = null) {
+    try {
+      const room = await this.findById(roomId);
+      if (!room) {
+        throw new Error('房间不存在');
+      }
+
+      // 使原有二维码失效
+      await query(`
+        UPDATE qr_codes 
+        SET status = 'inactive', updated_at = CURRENT_TIMESTAMP
+        WHERE room_id = ? AND status = 'active'
+      `, [roomId]);
+
+      // 重新生成二维码
+      const qrData = await this.generateQRCode(roomId, baseUrl);
+      
+      console.log(`房间 ${room.room_number} 二维码已重新生成`);
+      
+      return qrData;
+    } catch (error) {
+      console.error('重新生成房间二维码失败:', error);
       throw error;
     }
   }

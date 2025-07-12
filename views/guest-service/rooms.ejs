@@ -1,5 +1,8 @@
 <%- include('../partials/header') %>
 
+<!-- XLSX库用于Excel文件处理 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
 <div class="container-fluid">
     <div class="row">
         <%- include('../partials/sidebar') %>
@@ -39,9 +42,9 @@
                             <label for="statusFilter" class="form-label">状态筛选</label>
                             <select class="form-select" id="statusFilter" name="status">
                                 <option value="">全部状态</option>
-                                <option value="available" <%= filters.status === 'available' ? 'selected' : '' %>>可用</option>
-                                <option value="occupied" <%= filters.status === 'occupied' ? 'selected' : '' %>>已入住</option>
-                                <option value="maintenance" <%= filters.status === 'maintenance' ? 'selected' : '' %>>维护中</option>
+                                <% roomStatuses.forEach(function(status) { %>
+                                <option value="<%= status.code %>" <%= filters.status === status.code ? 'selected' : '' %>><%= status.label %></option>
+                                <% }); %>
                             </select>
                         </div>
                         <div class="col-md-4">
@@ -64,6 +67,12 @@
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">房间列表</h5>
                     <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-success" onclick="showAddRoomModal()">
+                            <i class="fas fa-plus"></i> 添加房间
+                        </button>
+                        <button type="button" class="btn btn-outline-primary" onclick="showBatchImportModal()">
+                            <i class="fas fa-file-excel"></i> 批量导入
+                        </button>
                         <button type="button" class="btn btn-outline-info" onclick="generateSelectedQR()">
                             <i class="fas fa-qrcode"></i> 生成二维码
                         </button>
@@ -95,15 +104,22 @@
                                     <td><strong><%= room.room_number %></strong></td>
                                     <td>
                                         <span class="status-badge status-<%= room.status %>">
-                                            <%= room.status === 'available' ? '可用' : 
-                                                room.status === 'occupied' ? '已入住' : '维护中' %>
+                                            <% 
+                                            const statusLabel = roomStatuses.find(s => s.code === room.status);
+                                            %>
+                                            <%= statusLabel ? statusLabel.label : room.status %>
                                         </span>
                                     </td>
                                     <td>
                                         <% if (room.qr_code_data) { %>
-                                        <span class="badge bg-success">
-                                            <i class="fas fa-check"></i> 已生成
-                                        </span>
+                                        <div class="d-flex align-items-center">
+                                            <span class="badge bg-success me-2">
+                                                <i class="fas fa-check"></i> 已生成
+                                            </span>
+                                            <button class="btn btn-sm btn-outline-info" onclick="showQRPreview(<%= room.id %>, '<%= room.room_number %>')" title="预览二维码">
+                                                <i class="fas fa-qrcode"></i>
+                                            </button>
+                                        </div>
                                         <% } else { %>
                                         <span class="badge bg-secondary">未生成</span>
                                         <% } %>
@@ -116,6 +132,9 @@
                                             </button>
                                             <button class="btn btn-outline-info" onclick="generateQR(<%= room.id %>)">
                                                 <i class="fas fa-qrcode"></i>
+                                            </button>
+                                            <button class="btn btn-outline-success" onclick="regenerateQR(<%= room.id %>)" title="重新生成二维码">
+                                                <i class="fas fa-sync-alt"></i>
                                             </button>
                                             <button class="btn btn-outline-danger" onclick="deleteRoom(<%= room.id %>, '<%= room.room_number %>')">
                                                 <i class="fas fa-trash"></i>
@@ -169,9 +188,9 @@
                     <div class="mb-3">
                         <label for="roomStatus" class="form-label">状态</label>
                         <select class="form-select" id="roomStatus" name="status">
-                            <option value="available">可用</option>
-                            <option value="occupied">已入住</option>
-                            <option value="maintenance">维护中</option>
+                            <% roomStatuses.forEach(function(status) { %>
+                            <option value="<%= status.code %>"><%= status.label %></option>
+                            <% }); %>
                         </select>
                     </div>
                     <div class="form-check">
@@ -208,9 +227,9 @@
                     <div class="mb-3">
                         <label for="editRoomStatus" class="form-label">状态</label>
                         <select class="form-select" id="editRoomStatus" name="status">
-                            <option value="available">可用</option>
-                            <option value="occupied">已入住</option>
-                            <option value="maintenance">维护中</option>
+                            <% roomStatuses.forEach(function(status) { %>
+                            <option value="<%= status.code %>"><%= status.label %></option>
+                            <% }); %>
                         </select>
                     </div>
                 </form>
@@ -218,6 +237,62 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
                 <button type="button" class="btn btn-primary" onclick="submitEditRoom()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 批量导入房间模态框 -->
+<div class="modal fade" id="batchImportModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">批量导入房间</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle"></i>
+                    <strong>导入说明：</strong>
+                    <ul class="mb-0 mt-2">
+                        <li>支持Excel文件格式（.xlsx, .xls）</li>
+                        <li>第一行为标题行：门店名称、房间号、状态</li>
+                        <li>状态可选：available（可用）、occupied（占用）、maintenance（维护）、out_of_order（故障）</li>
+                        <li>如果状态为空，默认为"available"</li>
+                    </ul>
+                </div>
+
+                <div class="mb-3">
+                    <label for="importFile" class="form-label">选择Excel文件</label>
+                    <input type="file" class="form-control" id="importFile" accept=".xlsx,.xls" onchange="previewImportData()">
+                </div>
+
+                <div class="mb-3">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="downloadTemplate()">
+                        <i class="fas fa-download"></i> 下载模板文件
+                    </button>
+                </div>
+
+                <!-- 预览区域 -->
+                <div id="previewArea" style="display: none;">
+                    <h6>数据预览：</h6>
+                    <div class="table-responsive" style="max-height: 300px;">
+                        <table class="table table-sm table-bordered">
+                            <thead id="previewHeader"></thead>
+                            <tbody id="previewBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="mt-2">
+                        <span class="badge bg-info" id="previewCount">0 条记录</span>
+                        <span class="badge bg-warning" id="errorCount" style="display: none;">0 条错误</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="confirmImport" onclick="confirmBatchImport()" disabled>
+                    <i class="fas fa-upload"></i> 确认导入
+                </button>
             </div>
         </div>
     </div>
@@ -434,6 +509,347 @@
         .catch(error => {
             console.error('批量生成二维码失败:', error);
             Utils.showError('网络错误，请稍后重试');
+        });
+    }
+
+    // 显示二维码预览
+    function showQRPreview(roomId, roomNumber) {
+        fetch(`/guest-service/rooms/${roomId}/qrcode`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // 显示二维码预览
+                Swal.fire({
+                    title: `房间 ${roomNumber} 二维码`,
+                    html: `
+                        <div class="text-center">
+                            <img src="${data.data.qrCodeImage}" alt="二维码" class="img-fluid mb-3" style="max-width: 250px; border: 1px solid #ddd; border-radius: 8px;">
+                            <p class="small text-muted mb-2">客人可扫描此二维码提交反馈</p>
+                            <div class="input-group input-group-sm">
+                                <input type="text" class="form-control" value="${data.data.feedbackUrl}" readonly id="feedbackUrl">
+                                <button class="btn btn-outline-secondary" type="button" onclick="copyToClipboard('feedbackUrl')">
+                                    <i class="fas fa-copy"></i> 复制
+                                </button>
+                            </div>
+                        </div>
+                    `,
+                    showConfirmButton: false,
+                    showCloseButton: true,
+                    width: 400,
+                    customClass: {
+                        popup: 'qr-preview-popup'
+                    }
+                });
+            } else {
+                Utils.showError(data.message || '获取二维码失败');
+            }
+        })
+        .catch(error => {
+            console.error('获取二维码失败:', error);
+            Utils.showError('网络错误，请稍后重试');
+        });
+    }
+
+    // 复制到剪贴板
+    function copyToClipboard(elementId) {
+        const element = document.getElementById(elementId);
+        element.select();
+        element.setSelectionRange(0, 99999);
+        document.execCommand('copy');
+
+        // 显示复制成功提示
+        const button = element.nextElementSibling;
+        const originalText = button.innerHTML;
+        button.innerHTML = '<i class="fas fa-check"></i> 已复制';
+        button.classList.remove('btn-outline-secondary');
+        button.classList.add('btn-success');
+
+        setTimeout(() => {
+            button.innerHTML = originalText;
+            button.classList.remove('btn-success');
+            button.classList.add('btn-outline-secondary');
+        }, 2000);
+    }
+
+    // 重新生成单个房间二维码
+    function regenerateQR(roomId) {
+        Utils.confirm('确定要重新生成此房间的二维码吗？这将使原有二维码失效。', function() {
+            fetch(`/guest-service/rooms/${roomId}/regenerate-qr`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // 显示新的二维码
+                    Swal.fire({
+                        title: '二维码重新生成成功',
+                        html: `
+                            <div class="text-center">
+                                <img src="${data.data.qrCodeImage}" alt="新二维码" class="img-fluid mb-3" style="max-width: 300px;">
+                                <p class="small text-muted">客人可扫描此新二维码提交反馈</p>
+                                <p class="small"><strong>新反馈链接:</strong><br>${data.data.feedbackUrl}</p>
+                                <div class="alert alert-info small mt-3">
+                                    原有二维码已失效，请使用新的二维码
+                                </div>
+                            </div>
+                        `,
+                        showConfirmButton: true,
+                        confirmButtonText: '知道了',
+                        width: 500
+                    });
+                    
+                    // 可选：刷新页面以更新状态
+                    setTimeout(() => {
+                        if (confirm('是否刷新页面以查看最新状态？')) {
+                            location.reload();
+                        }
+                    }, 3000);
+                } else {
+                    Utils.showError(data.message || '重新生成二维码失败');
+                }
+            })
+            .catch(error => {
+                console.error('重新生成二维码失败:', error);
+                Utils.showError('网络错误，请稍后重试');
+            });
+        });
+    }
+
+    // 批量导入相关功能
+    let importData = [];
+
+    // 显示批量导入模态框
+    function showBatchImportModal() {
+        document.getElementById('importFile').value = '';
+        document.getElementById('previewArea').style.display = 'none';
+        document.getElementById('confirmImport').disabled = true;
+        importData = [];
+        new bootstrap.Modal(document.getElementById('batchImportModal')).show();
+    }
+
+    // 下载模板文件
+    function downloadTemplate() {
+        // 直接下载服务器上的模板文件
+        const link = document.createElement('a');
+        link.href = '/templates/房间导入模板.xlsx';
+        link.download = '房间导入模板.xlsx';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    // 预览导入数据
+    function previewImportData() {
+        const file = document.getElementById('importFile').files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const sheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[sheetName];
+                const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+                if (jsonData.length < 2) {
+                    Utils.showError('文件内容不足，至少需要标题行和一行数据');
+                    return;
+                }
+
+                const headers = jsonData[0];
+                const rows = jsonData.slice(1);
+
+                // 验证标题行 - 增强验证逻辑
+                const expectedHeaders = ['门店名称', '房间号', '状态'];
+
+                // 清理标题行，去除可能的空白字符
+                const cleanHeaders = headers.map(h => h ? h.toString().trim() : '');
+
+                console.log('原始标题行:', headers);
+                console.log('清理后标题行:', cleanHeaders);
+                console.log('期望标题行:', expectedHeaders);
+
+                const isValidHeaders = expectedHeaders.every(header => cleanHeaders.includes(header));
+
+                if (!isValidHeaders) {
+                    console.log('验证失败详情:');
+                    expectedHeaders.forEach(expected => {
+                        const found = cleanHeaders.includes(expected);
+                        console.log(`"${expected}": ${found ? '✅' : '❌'}`);
+                    });
+                    Utils.showError('文件格式不正确，请确保包含：门店名称、房间号、状态 列。当前标题行：' + cleanHeaders.join('、'));
+                    return;
+                }
+
+                // 处理数据
+                importData = [];
+                let errorCount = 0;
+
+                rows.forEach((row, index) => {
+                    const rowData = {
+                        storeName: row[cleanHeaders.indexOf('门店名称')] || '',
+                        roomNumber: row[cleanHeaders.indexOf('房间号')] || '',
+                        status: row[cleanHeaders.indexOf('状态')] || 'available',
+                        rowIndex: index + 2,
+                        isValid: true,
+                        errors: []
+                    };
+
+                    // 验证数据
+                    if (!rowData.storeName.trim()) {
+                        rowData.errors.push('门店名称不能为空');
+                        rowData.isValid = false;
+                    }
+                    if (!rowData.roomNumber.trim()) {
+                        rowData.errors.push('房间号不能为空');
+                        rowData.isValid = false;
+                    }
+
+                    const validStatuses = ['available', 'occupied', 'maintenance', 'out_of_order'];
+                    if (!validStatuses.includes(rowData.status)) {
+                        rowData.status = 'available'; // 默认值
+                    }
+
+                    if (!rowData.isValid) {
+                        errorCount++;
+                    }
+
+                    importData.push(rowData);
+                });
+
+                // 显示预览
+                displayPreview(importData, errorCount);
+
+            } catch (error) {
+                console.error('解析文件失败:', error);
+                Utils.showError('文件解析失败，请检查文件格式');
+            }
+        };
+
+        reader.readAsArrayBuffer(file);
+    }
+
+    // 显示预览数据
+    function displayPreview(data, errorCount) {
+        const previewArea = document.getElementById('previewArea');
+        const previewHeader = document.getElementById('previewHeader');
+        const previewBody = document.getElementById('previewBody');
+        const previewCount = document.getElementById('previewCount');
+        const errorCountBadge = document.getElementById('errorCount');
+        const confirmButton = document.getElementById('confirmImport');
+
+        // 设置表头
+        previewHeader.innerHTML = `
+            <tr>
+                <th>行号</th>
+                <th>门店名称</th>
+                <th>房间号</th>
+                <th>状态</th>
+                <th>状态</th>
+            </tr>
+        `;
+
+        // 设置表体
+        previewBody.innerHTML = data.map(row => `
+            <tr class="${row.isValid ? '' : 'table-danger'}">
+                <td>${row.rowIndex}</td>
+                <td>${row.storeName}</td>
+                <td>${row.roomNumber}</td>
+                <td>
+                    <span class="badge bg-${getStatusColor(row.status)}">${getStatusText(row.status)}</span>
+                </td>
+                <td>
+                    ${row.isValid ?
+                        '<span class="badge bg-success">有效</span>' :
+                        `<span class="badge bg-danger" title="${row.errors.join(', ')}">错误</span>`
+                    }
+                </td>
+            </tr>
+        `).join('');
+
+        // 更新统计
+        previewCount.textContent = `${data.length} 条记录`;
+        if (errorCount > 0) {
+            errorCountBadge.textContent = `${errorCount} 条错误`;
+            errorCountBadge.style.display = 'inline';
+            confirmButton.disabled = true;
+        } else {
+            errorCountBadge.style.display = 'none';
+            confirmButton.disabled = false;
+        }
+
+        previewArea.style.display = 'block';
+    }
+
+    // 获取状态颜色
+    function getStatusColor(status) {
+        const colors = {
+            'available': 'success',
+            'occupied': 'warning',
+            'maintenance': 'info',
+            'out_of_order': 'danger'
+        };
+        return colors[status] || 'secondary';
+    }
+
+    // 获取状态文本
+    function getStatusText(status) {
+        const texts = {
+            'available': '可用',
+            'occupied': '占用',
+            'maintenance': '维护',
+            'out_of_order': '故障'
+        };
+        return texts[status] || '未知';
+    }
+
+    // 确认批量导入
+    function confirmBatchImport() {
+        if (importData.length === 0) {
+            Utils.showError('没有可导入的数据');
+            return;
+        }
+
+        const validData = importData.filter(row => row.isValid);
+        if (validData.length === 0) {
+            Utils.showError('没有有效的数据可导入');
+            return;
+        }
+
+        Utils.confirm(`确定要导入 ${validData.length} 条房间记录吗？`, function() {
+            // 准备导入数据
+            const importPayload = validData.map(row => ({
+                store_name: row.storeName,
+                room_number: row.roomNumber,
+                status: row.status
+            }));
+
+            // 发送导入请求
+            fetch('/guest-service/rooms/batch-import', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ rooms: importPayload })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    Utils.showSuccess(`成功导入 ${data.successCount} 条记录${data.errorCount > 0 ? `，失败 ${data.errorCount} 条` : ''}`);
+                    bootstrap.Modal.getInstance(document.getElementById('batchImportModal')).hide();
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    Utils.showError(data.message || '导入失败');
+                }
+            })
+            .catch(error => {
+                console.error('批量导入失败:', error);
+                Utils.showError('网络错误，请稍后重试');
+            });
         });
     }
 </script>

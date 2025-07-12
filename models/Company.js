@@ -6,10 +6,10 @@ class Company {
     try {
       let whereClause = '';
       let params = [];
-      
+
       if (keyword) {
-        whereClause = 'WHERE name LIKE ?';
-        params.push(`%${keyword}%`);
+        whereClause = 'WHERE (name LIKE ? OR legal_person LIKE ?)';
+        params.push(`%${keyword}%`, `%${keyword}%`);
       }
       
       // 计算偏移量
@@ -27,7 +27,7 @@ class Company {
       
       // 获取总数
       const countSql = `SELECT COUNT(*) as total FROM companies ${whereClause}`;
-      const countParams = keyword ? [`%${keyword}%`] : [];
+      const countParams = keyword ? [`%${keyword}%`, `%${keyword}%`] : [];
       const countResult = await db.query(countSql, countParams);
       const total = countResult[0].total;
       
@@ -61,14 +61,14 @@ class Company {
   // 创建新公司
   static async create(companyData) {
     try {
-      const { name, registered_capital = 0, balance = 0 } = companyData;
-      
+      const { name, legal_person, registered_capital = 0, balance = 0 } = companyData;
+
       const sql = `
-        INSERT INTO companies (name, registered_capital, balance, created_at, updated_at)
-        VALUES (?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        INSERT INTO companies (name, legal_person, registered_capital, balance, created_at, updated_at)
+        VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       `;
-      
-      const result = await db.query(sql, [name, registered_capital, balance]);
+
+      const result = await db.query(sql, [name, legal_person, registered_capital, balance]);
       return result.insertId;
     } catch (error) {
       console.error('创建公司失败:', error);
@@ -79,15 +79,15 @@ class Company {
   // 更新公司信息
   static async update(id, companyData) {
     try {
-      const { name, registered_capital, balance } = companyData;
-      
+      const { name, legal_person, registered_capital, balance } = companyData;
+
       const sql = `
-        UPDATE companies 
-        SET name = ?, registered_capital = ?, balance = ?, updated_at = CURRENT_TIMESTAMP
+        UPDATE companies
+        SET name = ?, legal_person = ?, registered_capital = ?, balance = ?, updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
       `;
-      
-      const result = await db.query(sql, [name, registered_capital, balance, id]);
+
+      const result = await db.query(sql, [name, legal_person, registered_capital, balance, id]);
       return result.affectedRows > 0;
     } catch (error) {
       console.error('更新公司失败:', error);
@@ -148,16 +148,16 @@ class Company {
   // 搜索公司（用于下拉选择）
   static async search(keyword = '') {
     try {
-      let sql = 'SELECT id, name FROM companies';
+      let sql = 'SELECT id, name, legal_person FROM companies';
       let params = [];
-      
+
       if (keyword) {
-        sql += ' WHERE name LIKE ?';
-        params.push(`%${keyword}%`);
+        sql += ' WHERE (name LIKE ? OR legal_person LIKE ?)';
+        params.push(`%${keyword}%`, `%${keyword}%`);
       }
-      
+
       sql += ' ORDER BY name ASC';
-      
+
       const companies = await db.query(sql, params);
       return companies;
     } catch (error) {

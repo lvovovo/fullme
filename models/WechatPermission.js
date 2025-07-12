@@ -58,7 +58,7 @@ class WechatPermission {
       const sql = `
         SELECT * FROM wechat_permissions 
         WHERE store_id = ? AND status = ?
-        ORDER BY created_at DESC
+        ORDER BY applied_at DESC
       `;
       return await query(sql, [storeId, status]);
     } catch (error) {
@@ -185,7 +185,7 @@ class WechatPermission {
         params.push(storeId);
       }
       
-      sql += ' ORDER BY pr.created_at ASC';
+      sql += ' ORDER BY pr.request_time ASC';
       
       return await query(sql, params);
     } catch (error) {
@@ -205,7 +205,7 @@ class WechatPermission {
     try {
       const sql = `
         UPDATE wechat_permissions 
-        SET status = 'rejected', approved_at = CURRENT_TIMESTAMP, approved_by = ?
+        SET status = 'revoked', revoked_at = CURRENT_TIMESTAMP, revoked_by = ?
         WHERE openid = ? AND store_id = ? AND status = 'approved'
       `;
       const result = await query(sql, [revokerOpenid, openid, storeId]);
@@ -228,7 +228,7 @@ class WechatPermission {
         FROM permission_requests pr
         INNER JOIN stores s ON pr.store_id = s.id
         WHERE pr.openid = ?
-        ORDER BY pr.created_at DESC
+        ORDER BY pr.request_time DESC
       `;
       return await query(sql, [openid]);
     } catch (error) {
@@ -255,8 +255,13 @@ class WechatPermission {
    */
   static async getNotificationReceivers(storeId) {
     try {
-      // 获取有权限的用户
-      const authorizedUsers = await this.getStoreUsers(storeId, 'approved');
+      // 直接查询数据库，避免JOIN问题
+      // 查询特定门店权限（store_id = storeId）和全部酒店权限（store_id = 0）
+      const sql = `
+        SELECT DISTINCT openid FROM wechat_permissions 
+        WHERE (store_id = ? OR store_id = 0) AND status = 'approved'
+      `;
+      const authorizedUsers = await query(sql, [storeId]);
       const openids = authorizedUsers.map(user => user.openid);
       
       // 添加超级管理员
@@ -280,19 +285,19 @@ class WechatPermission {
    */
   static async create(data) {
     const {
-      openid, nickname, avatar_url, gender, city, province, country,
+      openid, avatar_url, gender, city, province, country,
       store_id, real_name, phone, reason, status
     } = data;
 
     const sql = `
       INSERT INTO wechat_permissions (
-        openid, nickname, avatar_url, gender, city, province, country,
+        openid, avatar_url, gender, city, province, country,
         store_id, real_name, phone, reason, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     const result = await query(sql, [
-      openid, nickname, avatar_url, gender, city, province, country,
+      openid, avatar_url, gender, city, province, country,
       store_id, real_name, phone, reason, status
     ]);
 
@@ -355,6 +360,247 @@ class WechatPermission {
 
     const results = await query(sql, [openid, storeId]);
     return results.length > 0 ? results[0] : null;
+  }
+
+  /**
+   * 根据OpenID查找用户所有权限记录
+   * @param {string} openid - 用户OpenID
+   * @returns {Promise<Array>} 权限记录列表
+   */
+  static async findByOpenId(openid) {
+    try {
+      const sql = `
+        SELECT wp.*, s.name as store_name, s.address as store_address
+        FROM wechat_permissions wp
+        INNER JOIN stores s ON wp.store_id = s.id
+        WHERE wp.openid = ?
+        ORDER BY wp.applied_at DESC
+      `;
+      return await query(sql, [openid]);
+    } catch (error) {
+      console.error('根据OpenID查找权限失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 根据ID查找权限记录
+   * @param {number} id - 权限记录ID
+   * @returns {Promise<Object|null>} 权限记录
+   */
+  static async findById(id) {
+    try {
+      const sql = `
+        SELECT wp.*, s.name as store_name, s.address as store_address
+        FROM wechat_permissions wp
+        INNER JOIN stores s ON wp.store_id = s.id
+        WHERE wp.id = ?
+      `;
+      const results = await query(sql, [id]);
+      return results.length > 0 ? results[0] : null;
+    } catch (error) {
+      console.error('根据ID查找权限记录失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 处理权限申请（批准或拒绝）
+   * @param {number} requestId - 申请ID
+   * @param {string} status - 新状态 ('approved' | 'rejected')
+   * @param {string} adminOpenid - 审核管理员OpenID
+   * @param {string} reason - 审核理由
+   * @returns {Promise<boolean>} 是否成功
+   */
+  static async processRequest(requestId, status, adminOpenid, reason = '') {
+    try {
+      const sql = `
+        UPDATE wechat_permissions 
+        SET status = ?, approved_at = CURRENT_TIMESTAMP, approved_by = ?
+        WHERE id = ? AND status = 'pending'
+      `;
+      const result = await query(sql, [status, adminOpenid, requestId]);
+      
+      // 如果更新成功，同时更新申请记录表
+      if (result.affectedRows > 0) {
+        try {
+          await query(`
+            UPDATE permission_requests 
+            SET status = ?, processed_at = CURRENT_TIMESTAMP, processed_by = ?, remarks = ?
+            WHERE openid = (SELECT openid FROM wechat_permissions WHERE id = ?)
+              AND store_id = (SELECT store_id FROM wechat_permissions WHERE id = ?)
+              AND status = 'pending'
+          `, [status, adminOpenid, reason, requestId, requestId]);
+        } catch (requestUpdateError) {
+          console.warn('更新申请记录表失败，但主记录已更新:', requestUpdateError);
+        }
+      }
+      
+      return result.affectedRows > 0;
+    } catch (error) {
+      console.error('处理权限申请失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 批量获取待审核的权限申请
+   * @param {number} limit - 限制数量
+   * @param {number} offset - 偏移量
+   * @returns {Promise<Array>} 申请列表
+   */
+  static async getPendingRequests(limit = 20, offset = 0) {
+    try {
+      const sql = `
+        SELECT wp.*, s.name as store_name, s.address as store_address
+        FROM wechat_permissions wp
+        INNER JOIN stores s ON wp.store_id = s.id
+        WHERE wp.status = 'pending'
+        ORDER BY wp.applied_at DESC
+        LIMIT ? OFFSET ?
+      `;
+      return await query(sql, [limit, offset]);
+    } catch (error) {
+      console.error('获取待审核申请失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 获取待审核申请数量
+   * @returns {Promise<number>} 数量
+   */
+  static async getPendingRequestCount() {
+    try {
+      const sql = `
+        SELECT COUNT(*) as count 
+        FROM wechat_permissions 
+        WHERE status = 'pending'
+      `;
+      const result = await query(sql);
+      return result[0].count;
+    } catch (error) {
+      console.error('获取待审核申请数量失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 获取门店的用户列表
+   * @param {number} storeId - 门店ID
+   * @param {string} status - 状态筛选（可选）
+   * @returns {Promise<Array>} 用户列表
+   */
+  static async getStoreUsers(storeId, status = null) {
+    try {
+      let sql = `
+        SELECT wp.*, s.name as store_name, s.address as store_address
+        FROM wechat_permissions wp
+        INNER JOIN stores s ON wp.store_id = s.id
+        WHERE wp.store_id = ?
+      `;
+      
+      const params = [storeId];
+      
+      if (status) {
+        sql += ' AND wp.status = ?';
+        params.push(status);
+      }
+      
+      sql += ' ORDER BY wp.applied_at DESC';
+      
+      return await query(sql, params);
+    } catch (error) {
+      console.error('获取门店用户列表失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 获取系统权限统计
+   * @returns {Promise<Object>} 统计数据
+   */
+  static async getSystemStats() {
+    try {
+      const stats = await query(`
+        SELECT 
+          COUNT(*) as total_permissions,
+          SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_count,
+          SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approved_count,
+          SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected_count,
+          SUM(CASE WHEN status = 'revoked' THEN 1 ELSE 0 END) as revoked_count,
+          COUNT(DISTINCT openid) as unique_users,
+          COUNT(DISTINCT store_id) as stores_with_permissions
+        FROM wechat_permissions
+      `);
+      
+      return stats[0];
+    } catch (error) {
+      console.error('获取系统权限统计失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 查找用户在特定门店的权限记录
+   * @param {string} openid - 用户OpenID
+   * @param {number} storeId - 门店ID
+   * @returns {Promise<Object|null>} 权限记录
+   */
+  static async findByOpenidAndStore(openid, storeId) {
+    try {
+      const sql = `
+        SELECT wp.*, s.name as store_name, s.address as store_address
+        FROM wechat_permissions wp
+        INNER JOIN stores s ON wp.store_id = s.id
+        WHERE wp.openid = ? AND wp.store_id = ?
+        ORDER BY wp.applied_at DESC
+        LIMIT 1
+      `;
+      const results = await query(sql, [openid, storeId]);
+      return results.length > 0 ? results[0] : null;
+    } catch (error) {
+      console.error('查找用户门店权限记录失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 获取最近的权限申请活动
+   * @param {number} limit - 限制数量
+   * @returns {Promise<Array>} 活动列表
+   */
+  static async getRecentActivity(limit = 10) {
+    try {
+      const sql = `
+        SELECT wp.*, s.name as store_name
+        FROM wechat_permissions wp
+        INNER JOIN stores s ON wp.store_id = s.id
+        WHERE wp.applied_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+        ORDER BY wp.applied_at DESC
+        LIMIT ?
+      `;
+      return await query(sql, [limit]);
+    } catch (error) {
+      console.error('获取最近权限活动失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 根据OpenID获取真实姓名
+   * @param {string} openid - 用户OpenID
+   * @returns {Promise<string|null>} 真实姓名
+   */
+  static async getRealNameByOpenId(openid) {
+    try {
+      const sql = 'SELECT real_name FROM wechat_permissions WHERE openid = ? AND status = "approved" LIMIT 1';
+      const results = await query(sql, [openid]);
+      return results.length > 0 ? results[0].real_name : null;
+    } catch (error) {
+      console.error('获取真实姓名失败:', error);
+      return null;
+    }
   }
 }
 

@@ -1,3 +1,10 @@
+// 设置微信公众号配置 (来自WECHAT_PERMISSION_GUIDE.md)
+process.env.WECHAT_APPID = 'wx87977770524c8d03';
+process.env.WECHAT_SECRET = '8197cb9a017a5b0d0991c61b4ddca599';
+process.env.WECHAT_TOKEN = 'zhhyzs582';
+process.env.WECHAT_BASE_URL = 'https://fumi-service-2025.loca.lt';
+process.env.WECHAT_ADMIN_OPENIDS = 'opN8Q5_BzQt-7Muy-jtsUjpd-JSc';
+
 const wechatService = require('../services/wechatService');
 
 /**

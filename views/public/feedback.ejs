@@ -288,6 +288,21 @@
         const previewImage = document.getElementById('previewImage');
         const fileName = document.getElementById('fileName');
         
+        // 自动检测提交URL格式
+        function getSubmitUrl() {
+            // 检查是否是固定网址格式 (store-X-room-Y)
+            if (qrcode.startsWith('store-') && qrcode.includes('-room-')) {
+                const parts = qrcode.split('-');
+                if (parts.length >= 4) {
+                    const storeId = parts[1];
+                    const roomNumber = parts.slice(3).join('-'); // 支持房间号包含连字符
+                    return `/public/feedback/store-${storeId}/room-${roomNumber}`;
+                }
+            }
+            // 默认使用兼容格式
+            return `/public/feedback/${qrcode}`;
+        }
+        
         // 文件上传处理
         fileInput.addEventListener('change', function(e) {
             const file = e.target.files[0];
@@ -368,8 +383,12 @@
             submitBtn.disabled = true;
             
             const formData = new FormData(form);
+            const submitUrl = getSubmitUrl();
             
-            fetch(`/public/feedback/${qrcode}`, {
+            console.log('提交URL:', submitUrl);
+            console.log('QR码:', qrcode);
+            
+            fetch(submitUrl, {
                 method: 'POST',
                 body: formData
             })
@@ -378,6 +397,15 @@
                 if (data.success) {
                     form.style.display = 'none';
                     document.getElementById('successMessage').style.display = 'block';
+                    
+                    // 显示成功提示
+                    Swal.fire({
+                        icon: 'success',
+                        title: '提交成功！',
+                        text: data.message || '感谢您的反馈，我们会尽快处理',
+                        showConfirmButton: false,
+                        timer: 3000
+                    });
                 } else {
                     throw new Error(data.message || '提交失败');
                 }
@@ -394,6 +422,12 @@
                 submitBtn.disabled = false;
             });
         });
+        
+        // 页面加载时显示调试信息（仅开发环境）
+        console.log('反馈页面已加载');
+        console.log('QR码:', qrcode);
+        console.log('提交URL:', getSubmitUrl());
+        console.log('房间信息:', '<%= room.store_name %> - <%= room.room_number %>');
     </script>
 </body>
 </html> 

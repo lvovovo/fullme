@@ -13,10 +13,10 @@
                 </h1>
                 <div class="btn-toolbar mb-2 mb-md-0">
                     <div class="btn-group me-2">
-                        <button type="button" class="btn btn-outline-info" onclick="batchProcess()">
+                        <button type="button" class="btn btn-warning" onclick="batchProcess()">
                             <i class="fas fa-tasks"></i> 批量处理
                         </button>
-                        <button type="button" class="btn btn-outline-danger" onclick="batchDelete()">
+                        <button type="button" class="btn btn-danger" onclick="batchDelete()">
                             <i class="fas fa-trash"></i> 批量删除
                         </button>
                     </div>
@@ -47,15 +47,16 @@
                                 <option value="completed" <%= filters.status === 'completed' ? 'selected' : '' %>>已完成</option>
                             </select>
                         </div>
-                        <div class="col-md-3">
-                            <label for="keyword" class="form-label">关键词搜索</label>
-                            <input type="text" class="form-control" id="keyword" name="keyword" value="<%= filters.keyword || '' %>" placeholder="搜索反馈内容或房间号">
+                        <div class="col-md-4">
+                            <label for="keywordFilter" class="form-label">关键词搜索</label>
+                            <input type="text" class="form-control" id="keywordFilter" name="keyword" 
+                                   value="<%= filters.keyword || '' %>" placeholder="搜索反馈内容...">
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <label class="form-label">&nbsp;</label>
                             <div class="d-flex gap-2">
                                 <button type="submit" class="btn btn-outline-secondary">
-                                    <i class="fas fa-search"></i> 搜索
+                                    <i class="fas fa-filter"></i> 筛选
                                 </button>
                                 <a href="/guest-service/feedback" class="btn btn-outline-secondary">
                                     <i class="fas fa-times"></i> 清除
@@ -69,12 +70,11 @@
             <!-- 反馈列表 -->
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">反馈列表</h5>
-                    <% if (pagination && pagination.totalItems > 0) { %>
-                    <small class="text-muted">
-                        共 <%= pagination.totalItems %> 条反馈，第 <%= pagination.current %> / <%= pagination.total %> 页
-                    </small>
-                    <% } %>
+                    <h5 class="mb-0">反馈列表 
+                        <% if (pagination && pagination.totalItems) { %>
+                        <small class="text-muted">(共 <%= pagination.totalItems %> 条)</small>
+                        <% } %>
+                    </h5>
                 </div>
                 <div class="card-body">
                     <% if (feedback && feedback.length > 0) { %>
@@ -83,8 +83,7 @@
                             <thead>
                                 <tr>
                                     <th><input type="checkbox" id="selectAll"></th>
-                                    <th>门店</th>
-                                    <th>房间号</th>
+                                    <th>门店房间</th>
                                     <th>反馈内容</th>
                                     <th>联系方式</th>
                                     <th>状态</th>
@@ -96,17 +95,11 @@
                                 <% feedback.forEach(function(item) { %>
                                 <tr>
                                     <td><input type="checkbox" class="feedback-checkbox" value="<%= item.id %>"></td>
-                                    <td><%= item.store_name %></td>
-                                    <td><strong><%= item.room_number %></strong></td>
+                                    <td><%= item.store_name %>-<%= item.room_number %></td>
                                     <td>
-                                        <div class="feedback-content clickable" onclick="viewFeedback('<%= item.id %>')" style="cursor: pointer;">
+                                        <div class="feedback-content clickable" onclick="viewFeedback(<%= item.id %>)" title="点击查看详情">
                                             <%= item.content.length > 50 ? item.content.substring(0, 50) + '...' : item.content %>
                                         </div>
-                                        <% if (item.image_path) { %>
-                                        <small class="text-info">
-                                            <i class="fas fa-image"></i> 包含图片
-                                        </small>
-                                        <% } %>
                                     </td>
                                     <td><%= item.contact || '-' %></td>
                                     <td>
@@ -115,23 +108,15 @@
                                                 item.status === 'processing' ? '处理中' : '已完成' %>
                                         </span>
                                     </td>
-                                    <td><%
-                                        const date = new Date(item.created_at);
-                                        const chinaTime = new Date(date.getTime() + (8 * 60 * 60 * 1000));
-                                    %><%= chinaTime.toLocaleString('zh-CN') %></td>
+                                    <td><%= new Date(item.created_at).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) %></td>
                                     <td>
                                         <div class="btn-group btn-group-sm">
-                                            <button class="btn btn-outline-info" onclick="viewFeedback('<%= item.id %>')">
+                                            <button class="btn btn-outline-info" onclick="viewFeedback(<%= item.id %>)" title="查看详情">
                                                 <i class="fas fa-eye"></i>
                                             </button>
-                                            <% if (item.status !== 'completed') { %>
-                                            <button class="btn btn-outline-success" onclick="updateStatus('<%= item.id %>', 'processing')">
-                                                <i class="fas fa-play"></i>
+                                            <button class="btn btn-outline-danger" onclick="deleteFeedback(<%= item.id %>)" title="删除反馈">
+                                                <i class="fas fa-trash"></i>
                                             </button>
-                                            <button class="btn btn-outline-primary" onclick="updateStatus('<%= item.id %>', 'completed')">
-                                                <i class="fas fa-check"></i>
-                                            </button>
-                                            <% } %>
                                         </div>
                                     </td>
                                 </tr>
@@ -139,65 +124,63 @@
                             </tbody>
                         </table>
                     </div>
-                    
-                    <!-- 分页 -->
-                    <% if (pagination && pagination.total > 1) { %>
-                    <nav aria-label="分页导航">
-                        <ul class="pagination justify-content-center">
-                            <% if (pagination.current > 1) { %>
-                            <li class="page-item">
-                                <a class="page-link" href="?page=<%= pagination.current - 1 %>&store_id=<%= filters.store_id || '' %>&status=<%= filters.status || '' %>&keyword=<%= filters.keyword || '' %>">上一页</a>
-                            </li>
-                            <% } %>
-                            
-                            <% for (let i = Math.max(1, pagination.current - 2); i <= Math.min(pagination.total, pagination.current + 2); i++) { %>
-                            <li class="page-item <%= i === pagination.current ? 'active' : '' %>">
-                                <a class="page-link" href="?page=<%= i %>&store_id=<%= filters.store_id || '' %>&status=<%= filters.status || '' %>&keyword=<%= filters.keyword || '' %>"><%= i %></a>
-                            </li>
-                            <% } %>
-                            
-                            <% if (pagination.current < pagination.total) { %>
-                            <li class="page-item">
-                                <a class="page-link" href="?page=<%= pagination.current + 1 %>&store_id=<%= filters.store_id || '' %>&status=<%= filters.status || '' %>&keyword=<%= filters.keyword || '' %>">下一页</a>
-                            </li>
-                            <% } %>
-                        </ul>
-                    </nav>
-                    <% } %>
                     <% } else { %>
                     <div class="text-center py-4">
                         <i class="fas fa-comments fa-3x text-muted mb-3"></i>
                         <h5 class="text-muted">暂无反馈数据</h5>
-                        <p class="text-muted">还没有收到客人反馈</p>
+                        <p class="text-muted">等待客户提交反馈</p>
                     </div>
                     <% } %>
                 </div>
             </div>
+            
+            <!-- 分页导航 -->
+            <% if (pagination && pagination.total > 1) { %>
+            <nav aria-label="页面导航" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    <% if (pagination.current > 1) { %>
+                    <li class="page-item">
+                        <a class="page-link" href="?page=<%= pagination.current - 1 %><%= Object.keys(filters).length > 0 ? '&' + new URLSearchParams(filters).toString() : '' %>">上一页</a>
+                    </li>
+                    <% } %>
+                    
+                    <% for (let i = Math.max(1, pagination.current - 2); i <= Math.min(pagination.total, pagination.current + 2); i++) { %>
+                    <li class="page-item <%= i === pagination.current ? 'active' : '' %>">
+                        <a class="page-link" href="?page=<%= i %><%= Object.keys(filters).length > 0 ? '&' + new URLSearchParams(filters).toString() : '' %>"><%= i %></a>
+                    </li>
+                    <% } %>
+                    
+                    <% if (pagination.current < pagination.total) { %>
+                    <li class="page-item">
+                        <a class="page-link" href="?page=<%= pagination.current + 1 %><%= Object.keys(filters).length > 0 ? '&' + new URLSearchParams(filters).toString() : '' %>">下一页</a>
+                    </li>
+                    <% } %>
+                </ul>
+            </nav>
+            <% } %>
         </div>
     </div>
 </div>
 
 <!-- 反馈详情模态框 -->
 <div class="modal fade" id="feedbackDetailModal" tabindex="-1">
-    <div class="modal-dialog modal-xl">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">反馈详情</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <div class="modal-body">
-                <div id="feedbackDetailContent">
-                    <!-- 内容将通过JavaScript填充 -->
-                </div>
+            <div class="modal-body" id="feedbackDetailContent">
+                <!-- 动态内容 -->
             </div>
             <div class="modal-footer">
+                <button type="button" class="btn btn-warning" id="statusProcessingBtn" onclick="updateStatusFromModal('processing')">
+                    标记为处理中
+                </button>
+                <button type="button" class="btn btn-success" id="statusCompletedBtn" onclick="updateStatusFromModal('completed')">
+                    标记为已完成
+                </button>
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
-                <button type="button" class="btn btn-warning" onclick="updateStatusFromModal('processing')" id="statusProcessingBtn">
-                    <i class="fas fa-play"></i> 标记为处理中
-                </button>
-                <button type="button" class="btn btn-success" onclick="updateStatusFromModal('completed')" id="statusCompletedBtn">
-                    <i class="fas fa-check"></i> 标记为已完成
-                </button>
             </div>
         </div>
     </div>
@@ -212,13 +195,13 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <p>选择要批量处理的状态：</p>
+                <p>请选择要对所选反馈执行的操作：</p>
                 <div class="d-grid gap-2">
                     <button type="button" class="btn btn-warning" onclick="batchUpdateStatus('processing')">
-                        <i class="fas fa-play"></i> 标记为处理中
+                        标记为处理中
                     </button>
                     <button type="button" class="btn btn-success" onclick="batchUpdateStatus('completed')">
-                        <i class="fas fa-check"></i> 标记为已完成
+                        标记为已完成
                     </button>
                 </div>
             </div>
@@ -231,7 +214,6 @@
 
 <script>
     let currentFeedbackId = null;
-    let currentFeedbackStatus = null;
     
     // 全选功能
     document.getElementById('selectAll').addEventListener('change', function() {
@@ -243,26 +225,18 @@
     function viewFeedback(feedbackId) {
         currentFeedbackId = feedbackId;
         
-        // 从服务器获取详细信息
-        fetch(`/guest-service/feedback/${feedbackId}`)
+        fetch(`/guest-service/feedback/${feedbackId}/detail`)
         .then(response => response.json())
         .then(data => {
             if (data.success) {
                 const feedback = data.data;
-                currentFeedbackStatus = feedback.status;
-                
                 const content = `
                     <div class="row">
                         <div class="col-md-6">
-                            <h6>基本信息</h6>
-                            <p><strong>门店：</strong> ${feedback.store_name}</p>
-                            <p><strong>房间号：</strong> ${feedback.room_number}</p>
-                            <p><strong>联系方式：</strong> ${feedback.contact || '未提供'}</p>
-                            <p><strong>提交时间：</strong> ${(() => {
-                                const date = new Date(feedback.created_at);
-                                const chinaTime = new Date(date.getTime() + (8 * 60 * 60 * 1000));
-                                return chinaTime.toLocaleString('zh-CN');
-                            })()}</p>
+                            <h6>反馈信息</h6>
+                            <p><strong>门店房间：</strong> ${feedback.store_name}-${feedback.room_number}</p>
+                            <p><strong>联系方式：</strong> ${feedback.contact || '未留联系方式'}</p>
+                            <p><strong>提交时间：</strong> ${new Date(feedback.created_at).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })}</p>
                             <p><strong>当前状态：</strong> 
                                 <span class="status-badge status-${feedback.status}">
                                     ${feedback.status === 'received' ? '已接收' : 
@@ -319,6 +293,28 @@
             customClass: {
                 image: 'img-fluid'
             }
+        });
+    }
+    
+    // 删除反馈
+    function deleteFeedback(feedbackId) {
+        Utils.confirm('确定要删除这条反馈吗？此操作不可撤销。', function() {
+            fetch(`/guest-service/feedback/${feedbackId}`, {
+                method: 'DELETE'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    Utils.showSuccess('反馈删除成功');
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    Utils.showError(data.message || '删除失败');
+                }
+            })
+            .catch(error => {
+                console.error('删除反馈失败:', error);
+                Utils.showError('网络错误，请稍后重试');
+            });
         });
     }
     
@@ -435,6 +431,7 @@
     .feedback-content.clickable:hover {
         color: #0d6efd;
         text-decoration: underline;
+        cursor: pointer;
     }
     
     .status-badge {

@@ -9,7 +9,9 @@
     "init-db": "node sql/init-sqlite.js",
     "init-wechat": "node sql/init-wechat-permissions.js",
     "test": "node scripts/test-wechat-features.js",
-    "setup": "npm install && npm run init-wechat"
+    "setup": "npm install && npm run init-wechat",
+    "config": "node config-base-url.js",
+    "test-config": "node test-config.js"
   },
   "keywords": [
     "hotel",
@@ -24,6 +26,7 @@
   "dependencies": {
     "axios": "^1.9.0",
     "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^12.1.0",
     "crypto": "^1.0.1",
     "dotenv": "^16.5.0",
     "ejs": "^3.1.9",
@@ -32,9 +35,12 @@
     "multer": "^2.0.0",
     "mysql2": "^3.6.5",
     "qrcode": "^1.5.3",
+    "session-file-store": "^1.5.0",
     "sqlite3": "^5.1.6",
     "uuid": "^9.0.1",
-    "wechat-api": "^1.35.1"
+    "wechat-api": "^1.35.1",
+    "xlsx": "^0.18.5",
+    "xml2js": "^0.6.2"
   },
   "devDependencies": {
     "nodemon": "^3.0.2"

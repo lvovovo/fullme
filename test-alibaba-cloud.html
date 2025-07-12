@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>阿里云微信用户管理测试</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .test-section {
+            margin-bottom: 2rem;
+            padding: 1.5rem;
+            border: 1px solid #dee2e6;
+            border-radius: 0.5rem;
+        }
+        .result {
+            background-color: #f8f9fa;
+            border-radius: 0.375rem;
+            padding: 1rem;
+            margin-top: 1rem;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 0.875rem;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .success { border-left: 4px solid #28a745; }
+        .error { border-left: 4px solid #dc3545; }
+        .server-info {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            margin-bottom: 2rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-4">
+        <div class="server-info">
+            <h1 class="mb-3">🌐 阿里云微信用户管理功能测试</h1>
+            <p class="mb-2"><strong>服务器地址:</strong> 8.138.197.23:3000</p>
+            <p class="mb-2"><strong>部署状态:</strong> <span id="deployStatus">检测中...</span></p>
+            <p class="mb-0"><strong>测试时间:</strong> <span id="testTime"></span></p>
+        </div>
+        
+        <!-- 连接测试 -->
+        <div class="test-section">
+            <h3>1. 🔗 服务器连接测试</h3>
+            <p>测试阿里云服务器是否正常响应</p>
+            <button class="btn btn-primary" onclick="testConnection()">测试连接</button>
+            <div id="connectionResult" class="result" style="display: none;"></div>
+        </div>
+
+        <!-- 登录测试 -->
+        <div class="test-section">
+            <h3>2. 🔐 登录功能测试</h3>
+            <p>测试管理员登录功能</p>
+            <button class="btn btn-success" onclick="testLogin()">测试登录</button>
+            <div id="loginResult" class="result" style="display: none;"></div>
+        </div>
+
+        <!-- API测试 -->
+        <div class="test-section">
+            <h3>3. 📊 API接口测试</h3>
+            <div class="row">
+                <div class="col-md-4">
+                    <button class="btn btn-info mb-2 w-100" onclick="testStatistics()">统计信息</button>
+                </div>
+                <div class="col-md-4">
+                    <button class="btn btn-info mb-2 w-100" onclick="testGetUsers()">用户列表</button>
+                </div>
+                <div class="col-md-4">
+                    <button class="btn btn-info mb-2 w-100" onclick="testGetReceivers()">门店接收者</button>
+                </div>
+            </div>
+            <div id="apiResult" class="result" style="display: none;"></div>
+        </div>
+
+        <!-- 页面测试 -->
+        <div class="test-section">
+            <h3>4. 🖥️ 管理页面测试</h3>
+            <p>测试微信用户管理页面访问</p>
+            <div class="row">
+                <div class="col-md-6">
+                    <a href="http://8.138.197.23:3000" target="_blank" class="btn btn-primary w-100 mb-2">
+                        🏠 主页
+                    </a>
+                </div>
+                <div class="col-md-6">
+                    <a href="http://8.138.197.23:3000/wechat-users" target="_blank" class="btn btn-success w-100 mb-2">
+                        👥 微信用户管理
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 数据库测试 -->
+        <div class="test-section">
+            <h3>5. 🗄️ 数据库状态检查</h3>
+            <p>检查微信用户数据库是否正常</p>
+            <button class="btn btn-warning" onclick="testDatabase()">检查数据库</button>
+            <div id="dbResult" class="result" style="display: none;"></div>
+        </div>
+
+        <!-- 功能演示 -->
+        <div class="test-section">
+            <h3>6. 🎯 功能演示</h3>
+            <p>演示微信用户管理的核心功能</p>
+            <div class="row">
+                <div class="col-md-6">
+                    <button class="btn btn-outline-primary mb-2 w-100" onclick="demoCreateUser()">
+                        ➕ 创建测试用户
+                    </button>
+                </div>
+                <div class="col-md-6">
+                    <button class="btn btn-outline-success mb-2 w-100" onclick="demoUpdateUser()">
+                        ✏️ 更新用户信息
+                    </button>
+                </div>
+            </div>
+            <div id="demoResult" class="result" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const SERVER_URL = 'http://8.138.197.23:3000';
+        let isLoggedIn = false;
+
+        // 页面加载时初始化
+        window.onload = function() {
+            document.getElementById('testTime').textContent = new Date().toLocaleString('zh-CN');
+            testConnection();
+        };
+
+        // 显示结果
+        function showResult(elementId, data, isSuccess = true) {
+            const element = document.getElementById(elementId);
+            element.style.display = 'block';
+            element.className = `result ${isSuccess ? 'success' : 'error'}`;
+            element.textContent = typeof data === 'object' ? JSON.stringify(data, null, 2) : data;
+        }
+
+        // 测试服务器连接
+        async function testConnection() {
+            try {
+                const startTime = Date.now();
+                const response = await fetch(SERVER_URL, {
+                    method: 'GET',
+                    mode: 'cors'
+                });
+                const endTime = Date.now();
+                const responseTime = endTime - startTime;
+
+                if (response.ok) {
+                    const status = `✅ 服务器连接正常 (${responseTime}ms)`;
+                    document.getElementById('deployStatus').textContent = '✅ 在线';
+                    showResult('connectionResult', status, true);
+                } else {
+                    const status = `⚠️ 服务器响应异常: ${response.status} ${response.statusText}`;
+                    document.getElementById('deployStatus').textContent = '⚠️ 异常';
+                    showResult('connectionResult', status, false);
+                }
+            } catch (error) {
+                const status = `❌ 连接失败: ${error.message}`;
+                document.getElementById('deployStatus').textContent = '❌ 离线';
+                showResult('connectionResult', status, false);
+            }
+        }
+
+        // 测试登录
+        async function testLogin() {
+            try {
+                const response = await fetch(`${SERVER_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: 'username=admin&password=123456',
+                    credentials: 'include',
+                    mode: 'cors'
+                });
+
+                if (response.ok || response.status === 302) {
+                    isLoggedIn = true;
+                    showResult('loginResult', '✅ 登录成功！现在可以测试API接口了。', true);
+                } else {
+                    showResult('loginResult', `❌ 登录失败: ${response.status} ${response.statusText}`, false);
+                }
+            } catch (error) {
+                showResult('loginResult', `❌ 登录错误: ${error.message}`, false);
+            }
+        }
+
+        // 测试统计信息API
+        async function testStatistics() {
+            try {
+                const response = await fetch(`${SERVER_URL}/api/wechat-users/statistics`, {
+                    credentials: 'include',
+                    mode: 'cors'
+                });
+                const data = await response.json();
+                showResult('apiResult', data, data.success);
+            } catch (error) {
+                showResult('apiResult', `❌ 请求失败: ${error.message}`, false);
+            }
+        }
+
+        // 测试获取用户列表
+        async function testGetUsers() {
+            try {
+                const response = await fetch(`${SERVER_URL}/api/wechat-users?limit=5`, {
+                    credentials: 'include',
+                    mode: 'cors'
+                });
+                const data = await response.json();
+                showResult('apiResult', data, data.success);
+            } catch (error) {
+                showResult('apiResult', `❌ 请求失败: ${error.message}`, false);
+            }
+        }
+
+        // 测试获取门店接收者
+        async function testGetReceivers() {
+            try {
+                const response = await fetch(`${SERVER_URL}/api/wechat-users/store/1/receivers`, {
+                    credentials: 'include',
+                    mode: 'cors'
+                });
+                const data = await response.json();
+                showResult('apiResult', data, data.success);
+            } catch (error) {
+                showResult('apiResult', `❌ 请求失败: ${error.message}`, false);
+            }
+        }
+
+        // 测试数据库
+        async function testDatabase() {
+            try {
+                const response = await fetch(`${SERVER_URL}/api/wechat-users/statistics`, {
+                    credentials: 'include',
+                    mode: 'cors'
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    const dbInfo = {
+                        '数据库状态': '✅ 正常',
+                        '总用户数': data.data.total_users,
+                        '活跃用户': data.data.active_users,
+                        '管理员数': (data.data.admins || 0) + (data.data.super_admins || 0),
+                        '通知启用用户': data.data.notification_enabled
+                    };
+                    showResult('dbResult', dbInfo, true);
+                } else {
+                    showResult('dbResult', `❌ 无法获取数据库信息: ${data.message}`, false);
+                }
+            } catch (error) {
+                showResult('dbResult', `❌ 数据库连接失败: ${error.message}`, false);
+            }
+        }
+
+        // 演示创建用户
+        async function demoCreateUser() {
+            const testUser = {
+                openid: 'demo_user_' + Date.now(),
+                real_name: '演示用户',
+                phone: '13900000000',
+                role: 'user',
+                status: 'active',
+                store_permissions: [{ store_id: 1, role: 'user' }],
+                notification_types: ['feedback']
+            };
+
+            try {
+                const response = await fetch(`${SERVER_URL}/api/wechat-users`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(testUser),
+                    credentials: 'include',
+                    mode: 'cors'
+                });
+                const data = await response.json();
+                showResult('demoResult', data, data.success);
+            } catch (error) {
+                showResult('demoResult', `❌ 请求失败: ${error.message}`, false);
+            }
+        }
+
+        // 演示更新用户
+        async function demoUpdateUser() {
+            try {
+                // 先获取用户列表
+                const listResponse = await fetch(`${SERVER_URL}/api/wechat-users?limit=1`, {
+                    credentials: 'include',
+                    mode: 'cors'
+                });
+                const listData = await listResponse.json();
+                
+                if (listData.success && listData.data.users.length > 0) {
+                    const userId = listData.data.users[0].id;
+                    const updateData = {
+                        nickname: '更新演示_' + Date.now()
+                    };
+
+                    const response = await fetch(`${SERVER_URL}/api/wechat-users/${userId}`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify(updateData),
+                        credentials: 'include',
+                        mode: 'cors'
+                    });
+                    const data = await response.json();
+                    showResult('demoResult', data, data.success);
+                } else {
+                    showResult('demoResult', '❌ 没有找到可更新的用户', false);
+                }
+            } catch (error) {
+                showResult('demoResult', `❌ 请求失败: ${error.message}`, false);
+            }
+        }
+    </script>
+</body>
+</html>

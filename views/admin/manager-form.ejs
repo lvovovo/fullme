@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - 富米内部系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+        .main-container {
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+        }
+        .card-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            padding: 20px;
+            border: none;
+        }
+        .form-control, .form-select {
+            border-radius: 10px;
+            border: 2px solid #e9ecef;
+            padding: 12px 15px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        }
+        .btn {
+            border-radius: 10px;
+            padding: 12px 30px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        .form-label {
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 8px;
+        }
+        .form-text {
+            color: #6c757d;
+            font-size: 0.875em;
+        }
+        .alert {
+            border-radius: 10px;
+            border: none;
+        }
+        .openid-help {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 10px;
+        }
+        .openid-example {
+            font-family: 'Courier New', monospace;
+            background: #e9ecef;
+            padding: 5px 8px;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+        .loading {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-<%= isEdit ? 'edit' : 'user-plus' %> me-2"></i>
+                    <%= title %>
+                </h4>
+                <p class="mb-0 mt-2 opacity-75">
+                    <%= isEdit ? '修改管理员信息和权限范围' : '添加新的微信工单管理员' %>
+                </p>
+            </div>
+            <div class="card-body p-4">
+                <form id="managerForm">
+                    <% if (!isEdit) { %>
+                    <!-- OpenID 输入 (仅新建时显示) -->
+                    <div class="mb-4">
+                        <label for="openid" class="form-label">
+                            <i class="fas fa-key me-2"></i>
+                            微信 OpenID <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" 
+                               class="form-control" 
+                               id="openid" 
+                               name="openid" 
+                               placeholder="请输入微信 OpenID" 
+                               required>
+                        <div class="form-text">
+                            OpenID 是微信用户的唯一标识，用于发送工单通知
+                        </div>
+                        
+                        <!-- OpenID 帮助信息 -->
+                        <div class="openid-help">
+                            <h6 class="mb-2">
+                                <i class="fas fa-info-circle text-info me-2"></i>
+                                如何获取 OpenID？
+                            </h6>
+                            <ol class="mb-2">
+                                <li>让用户关注您的微信公众号</li>
+                                <li>用户向公众号发送任意消息</li>
+                                <li>在后台日志中查看 OpenID</li>
+                            </ol>
+                            <p class="mb-1"><strong>格式示例：</strong></p>
+                            <span class="openid-example">opN8Q5wPFuAQeuqaPfykeMxhiGCo</span>
+                        </div>
+                    </div>
+                    <% } else { %>
+                    <!-- 编辑时显示只读的 OpenID -->
+                    <div class="mb-4">
+                        <label class="form-label">
+                            <i class="fas fa-key me-2"></i>
+                            微信 OpenID
+                        </label>
+                        <div class="form-control bg-light" style="font-family: 'Courier New', monospace;">
+                            <%= manager.openid %>
+                        </div>
+                        <div class="form-text text-muted">
+                            OpenID 不可修改
+                        </div>
+                    </div>
+                    <% } %>
+
+                    <!-- 真实姓名 -->
+                    <div class="mb-4">
+                        <label for="realName" class="form-label">
+                            <i class="fas fa-user me-2"></i>
+                            真实姓名 <span class="text-danger">*</span>
+                        </label>
+                        <input type="text" 
+                               class="form-control" 
+                               id="realName" 
+                               name="realName" 
+                               placeholder="请输入真实姓名" 
+                               value="<%= isEdit ? manager.real_name : '' %>"
+                               required>
+                        <div class="form-text">
+                            显示在工单通知中的管理员姓名
+                        </div>
+                    </div>
+
+                    <!-- 管理范围 -->
+                    <div class="mb-4">
+                        <label for="storeId" class="form-label">
+                            <i class="fas fa-building me-2"></i>
+                            管理范围 <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select" id="storeId" name="storeId" required>
+                            <option value="">请选择管理范围...</option>
+                            <option value="0" <%= isEdit && manager.store_id === 0 ? 'selected' : '' %>>
+                                所有酒店
+                            </option>
+                            <% stores.forEach(store => { %>
+                            <option value="<%= store.id %>" 
+                                    <%= isEdit && manager.store_id === store.id ? 'selected' : '' %>>
+                                <%= store.name %>
+                            </option>
+                            <% }); %>
+                        </select>
+                        <div class="form-text">
+                            选择该管理员可以接收哪些酒店的工单通知
+                        </div>
+                        
+                        <!-- 权限说明 -->
+                        <div class="mt-3 p-3 bg-light rounded">
+                            <h6 class="mb-2">
+                                <i class="fas fa-shield-alt text-success me-2"></i>
+                                权限说明
+                            </h6>
+                            <ul class="mb-0 small">
+                                <li><strong>所有酒店：</strong>可以接收全部酒店的工单通知</li>
+                                <li><strong>特定酒店：</strong>只接收选定酒店的工单通知</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 提交按钮 -->
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="/admin/managers" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left me-2"></i>
+                            返回列表
+                        </a>
+                        <button type="submit" class="btn btn-primary" id="submitBtn">
+                            <span class="normal-text">
+                                <i class="fas fa-<%= isEdit ? 'save' : 'plus' %> me-2"></i>
+                                <%= isEdit ? '保存修改' : '添加管理员' %>
+                            </span>
+                            <span class="loading">
+                                <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                                处理中...
+                            </span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 通知 -->
+    <div class="position-fixed top-0 end-0 p-3" style="z-index: 11">
+        <div id="toast" class="toast" role="alert">
+            <div class="toast-header">
+                <i class="fas fa-info-circle text-primary me-2"></i>
+                <strong class="me-auto">系统提示</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body" id="toastMessage">
+                <!-- 消息内容 -->
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const isEdit = <%= JSON.stringify(isEdit) %>;
+        const managerId = <% if (isEdit) { %><%= manager.id %><% } else { %>null<% } %>;
+        const toast = new bootstrap.Toast(document.getElementById('toast'));
+
+        document.getElementById('managerForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const submitBtn = document.getElementById('submitBtn');
+            const formData = new FormData(this);
+            
+            // 验证表单
+            if (!validateForm(formData)) {
+                return;
+            }
+            
+            // 显示加载状态
+            setLoading(true);
+            
+            try {
+                const url = isEdit ? `/admin/managers/${managerId}` : '/admin/managers';
+                const method = isEdit ? 'PUT' : 'POST';
+                
+                const response = await fetch(url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        openid: formData.get('openid'),
+                        realName: formData.get('realName'),
+                        storeId: formData.get('storeId')
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showToast(result.message, 'success');
+                    
+                    // 延迟跳转到列表页
+                    setTimeout(() => {
+                        const listUrl = isEdit ? 
+                            '/admin/managers?updated=true' : 
+                            '/admin/managers?created=true';
+                        window.location.href = listUrl;
+                    }, 1500);
+                } else {
+                    showToast(result.message || '操作失败', 'error');
+                    setLoading(false);
+                }
+            } catch (error) {
+                console.error('提交表单失败:', error);
+                showToast('网络错误，请稍后重试', 'error');
+                setLoading(false);
+            }
+        });
+
+        function validateForm(formData) {
+            const realName = formData.get('realName').trim();
+            const storeId = formData.get('storeId');
+            
+            if (!realName) {
+                showToast('请输入真实姓名', 'warning');
+                document.getElementById('realName').focus();
+                return false;
+            }
+            
+            if (!storeId) {
+                showToast('请选择管理范围', 'warning');
+                document.getElementById('storeId').focus();
+                return false;
+            }
+            
+            if (!isEdit) {
+                const openid = formData.get('openid').trim();
+                if (!openid) {
+                    showToast('请输入微信 OpenID', 'warning');
+                    document.getElementById('openid').focus();
+                    return false;
+                }
+                
+                // 验证 OpenID 格式
+                if (!/^o[a-zA-Z0-9_-]{27}$/.test(openid)) {
+                    showToast('OpenID 格式不正确，请检查后重新输入', 'warning');
+                    document.getElementById('openid').focus();
+                    return false;
+                }
+            }
+            
+            return true;
+        }
+
+        function setLoading(loading) {
+            const submitBtn = document.getElementById('submitBtn');
+            const normalText = submitBtn.querySelector('.normal-text');
+            const loadingText = submitBtn.querySelector('.loading');
+            
+            if (loading) {
+                normalText.style.display = 'none';
+                loadingText.style.display = 'inline';
+                submitBtn.disabled = true;
+            } else {
+                normalText.style.display = 'inline';
+                loadingText.style.display = 'none';
+                submitBtn.disabled = false;
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const toastElement = document.getElementById('toast');
+            const toastHeader = toastElement.querySelector('.toast-header');
+            const toastMessage = document.getElementById('toastMessage');
+
+            // 设置图标和颜色
+            let icon = 'fas fa-info-circle text-primary';
+            if (type === 'success') {
+                icon = 'fas fa-check-circle text-success';
+            } else if (type === 'error') {
+                icon = 'fas fa-exclamation-circle text-danger';
+            } else if (type === 'warning') {
+                icon = 'fas fa-exclamation-triangle text-warning';
+            }
+
+            toastHeader.querySelector('i').className = icon + ' me-2';
+            toastMessage.textContent = message;
+
+            toast.show();
+        }
+
+        // OpenID 输入框格式化（仅新建时）
+        if (!isEdit) {
+            document.getElementById('openid').addEventListener('input', function(e) {
+                // 移除空格
+                this.value = this.value.replace(/\s/g, '');
+            });
+        }
+    </script>
+</body>
+</html> 

@@ -1,5 +1,6 @@
 const WechatPermission = require('../models/WechatPermission');
 const Store = require('../models/Store');
+const wechatService = require('./wechatService');
 
 /**
  * 微信权限服务类
@@ -101,6 +102,15 @@ class WechatPermissionService {
         };
       }
 
+      // 获取门店信息
+      const store = await Store.findById(storeId);
+      if (!store) {
+        return {
+          success: false,
+          message: '申请的门店不存在'
+        };
+      }
+
       // 创建权限申请记录（包含微信用户信息）
       const applicationId = await WechatPermission.create({
         openid,
@@ -131,8 +141,26 @@ class WechatPermissionService {
 
       console.log(`权限申请已提交: OpenID=${openid}, Store=${storeId}, Name=${realName}`);
 
-      // TODO: 发送通知给管理员
-      // await this.notifyAdmins(applicationId, storeId);
+      // 发送通知给管理员
+      try {
+        const notificationResult = await wechatService.sendPermissionRequestNotification({
+          openid,
+          realName,
+          phone,
+          storeName: store.name,
+          reason,
+          nickname: wechatUserInfo?.nickname
+        });
+
+        if (notificationResult.success) {
+          console.log(`权限申请通知已发送给 ${notificationResult.adminCount} 位管理员`);
+        } else {
+          console.warn('权限申请通知发送失败:', notificationResult.message);
+        }
+      } catch (notificationError) {
+        console.error('发送权限申请通知失败:', notificationError);
+        // 通知失败不影响申请创建
+      }
 
       return {
         success: true,
@@ -146,38 +174,98 @@ class WechatPermissionService {
   }
 
   /**
-   * 审核权限申请
-   * @param {number} requestId - 申请记录ID
-   * @param {string} action - 审核动作 ('approve', 'reject')
-   * @param {string} approverOpenid - 审核人OpenID
-   * @param {string} remarks - 审核备注
-   * @returns {Promise<Object>} 审核结果
+   * 处理权限申请（批准或拒绝）
+   * @param {number} requestId - 申请ID
+   * @param {string} action - 操作类型 ('approve' | 'reject')
+   * @param {Object} adminData - 管理员数据
+   * @param {string} adminData.adminOpenid - 管理员OpenID
+   * @param {string} adminData.reason - 处理理由
+   * @returns {Promise<Object>} 处理结果
    */
-  async processPermissionRequest(requestId, action, approverOpenid, remarks = '') {
+  async processPermissionRequest(requestId, action, adminData) {
     try {
-      // 验证审核人权限
-      const approverPermission = await this.validateUserPermission(approverOpenid);
-      if (!approverPermission.isSuperAdmin) {
-        throw new Error('仅超级管理员可以审核权限申请');
+      const { adminOpenid, reason = '' } = adminData;
+      
+      // 验证操作类型
+      if (!['approve', 'reject'].includes(action)) {
+        return { success: false, message: '无效的操作类型' };
       }
 
+      // 获取申请记录
+      const application = await WechatPermission.findById(requestId);
+      if (!application) {
+        return { success: false, message: '申请记录不存在' };
+      }
+
+      if (application.status !== 'pending') {
+        return { success: false, message: '申请已处理，不能重复操作' };
+      }
+
+      // 处理申请
       const status = action === 'approve' ? 'approved' : 'rejected';
-      const success = await WechatPermission.approveRequest(requestId, status, approverOpenid, remarks);
-
-      if (success) {
-        // 通知申请人审核结果
-        await this.notifyPermissionResult(requestId, status, remarks);
-        
-        return {
-          success: true,
-          message: `权限申请已${action === 'approve' ? '批准' : '拒绝'}`
-        };
-      } else {
-        throw new Error('审核处理失败');
+      const processed = await WechatPermission.processRequest(requestId, status, adminOpenid, reason);
+      
+      if (!processed) {
+        return { success: false, message: '处理申请失败' };
       }
+
+      // 发送结果通知给用户
+      try {
+        await wechatService.sendPermissionResultNotification({
+          openid: application.openid,
+          status: status,
+          storeName: application.store_name,
+          adminName: '管理员',
+          reason: reason
+        });
+      } catch (notificationError) {
+        console.warn('发送审核结果通知失败:', notificationError.message);
+      }
+
+      return {
+        success: true,
+        message: action === 'approve' ? '申请已批准' : '申请已拒绝',
+        status: status,
+        requestId: parseInt(requestId)
+      };
+
     } catch (error) {
-      console.error('审核权限申请失败:', error);
-      throw error;
+      console.error('处理权限申请失败:', error);
+      return { success: false, message: '处理申请失败: ' + error.message };
+    }
+  }
+
+  /**
+   * 撤销用户权限
+   * @param {string} openid - 用户OpenID
+   * @param {number} storeId - 门店ID
+   * @param {string} adminOpenid - 管理员OpenID
+   * @returns {Promise<Object>} 撤销结果
+   */
+  async revokeUserPermission(openid, storeId, adminOpenid) {
+    try {
+      // 查找权限记录
+      const permission = await WechatPermission.findByOpenidAndStore(openid, storeId);
+      if (!permission) {
+        return { success: false, message: '权限记录不存在' };
+      }
+
+      if (permission.status === 'revoked') {
+        return { success: false, message: '权限已撤销' };
+      }
+
+      // 撤销权限
+      const revoked = await WechatPermission.revokePermission(openid, storeId, adminOpenid);
+      
+      if (revoked) {
+        return { success: true, message: '权限已撤销' };
+      } else {
+        return { success: false, message: '撤销权限失败' };
+      }
+
+    } catch (error) {
+      console.error('撤销用户权限失败:', error);
+      return { success: false, message: '撤销权限失败: ' + error.message };
     }
   }
 
@@ -197,40 +285,6 @@ class WechatPermissionService {
       return await WechatPermission.getPendingRequests();
     } catch (error) {
       console.error('获取待审核申请失败:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * 撤销用户权限
-   * @param {string} targetOpenid - 目标用户OpenID
-   * @param {number} storeId - 门店ID
-   * @param {string} revokerOpenid - 撤销人OpenID
-   * @returns {Promise<Object>} 撤销结果
-   */
-  async revokeUserPermission(targetOpenid, storeId, revokerOpenid) {
-    try {
-      // 验证撤销人权限
-      const revokerPermission = await this.validateUserPermission(revokerOpenid);
-      if (!revokerPermission.isSuperAdmin) {
-        throw new Error('仅超级管理员可以撤销用户权限');
-      }
-
-      const success = await WechatPermission.revokePermission(targetOpenid, storeId, revokerOpenid);
-      
-      if (success) {
-        // 通知被撤销权限的用户
-        await this.notifyPermissionRevoked(targetOpenid, storeId);
-        
-        return {
-          success: true,
-          message: '用户权限已撤销'
-        };
-      } else {
-        throw new Error('撤销权限失败，用户可能没有该门店权限');
-      }
-    } catch (error) {
-      console.error('撤销用户权限失败:', error);
       throw error;
     }
   }
@@ -355,6 +409,76 @@ class WechatPermissionService {
     } catch (error) {
       console.error('获取用户权限摘要失败:', error);
       throw error;
+    }
+  }
+
+  /**
+   * 处理权限申请 (别名方法，兼容控制器调用)
+   * @param {Object} applicationData - 申请数据
+   * @returns {Promise<Object>} 处理结果
+   */
+  async applyPermission(applicationData) {
+    return await this.handlePermissionApplication(applicationData);
+  }
+
+  /**
+   * 检查用户是否是管理员
+   * @param {string} openid - 用户OpenID
+   * @returns {boolean} 是否是管理员
+   */
+  isAdmin(openid) {
+    return WechatPermission.isSuperAdmin(openid);
+  }
+
+  /**
+   * 获取用户权限统计
+   * @param {string} openid - 用户OpenID
+   * @returns {Promise<Object>} 权限统计
+   */
+  async getUserPermissionStats(openid) {
+    try {
+      const userStores = await WechatPermission.getUserStores(openid);
+      const approvedStores = userStores.filter(store => store.status === 'approved');
+      const pendingStores = userStores.filter(store => store.status === 'pending');
+      
+      return {
+        success: true,
+        data: {
+          totalStores: userStores.length,
+          approvedStores: approvedStores.length,
+          pendingStores: pendingStores.length,
+          stores: userStores
+        }
+      };
+    } catch (error) {
+      console.error('获取用户权限统计失败:', error);
+      return { success: false, message: '获取统计失败' };
+    }
+  }
+
+  /**
+   * 获取门店权限统计
+   * @param {number} storeId - 门店ID
+   * @returns {Promise<Object>} 门店权限统计
+   */
+  async getStorePermissionStats(storeId) {
+    try {
+      const storeUsers = await WechatPermission.getStoreUsers(storeId);
+      const approvedUsers = storeUsers.filter(user => user.status === 'approved');
+      const pendingUsers = storeUsers.filter(user => user.status === 'pending');
+      
+      return {
+        success: true,
+        data: {
+          totalUsers: storeUsers.length,
+          approvedUsers: approvedUsers.length,
+          pendingUsers: pendingUsers.length,
+          users: storeUsers
+        }
+      };
+    } catch (error) {
+      console.error('获取门店权限统计失败:', error);
+      return { success: false, message: '获取统计失败' };
     }
   }
 }

@@ -99,7 +99,7 @@ function initDb() {
     }
 
     // 添加默认管理员账户
-    db.get('SELECT * FROM users WHERE username = ?', ['admin'], (err, row) => {
+    db.get('SELECT * FROM users WHERE username = ?', ['fumi'], (err, row) => {
       if (err) {
         console.error('查询用户失败:', err.message);
         return;
@@ -107,17 +107,17 @@ function initDb() {
 
       if (!row) {
         const bcrypt = require('bcryptjs');
-        const hashedPassword = bcrypt.hashSync('123456', 10);
+        const hashedPassword = bcrypt.hashSync('luowei', 10);
         
         db.run(`
           INSERT INTO users (username, password, name, role)
           VALUES (?, ?, ?, ?)
-        `, ['admin', hashedPassword, '系统管理员', 'admin'], function(err) {
+        `, ['fumi', hashedPassword, '系统管理员', 'admin'], function(err) {
           if (err) {
             console.error('创建管理员账户失败:', err.message);
             return;
           }
-          console.log('创建默认管理员账户: admin/123456');
+          console.log('创建默认管理员账户已完成');
         });
       }
     });

@@ -1,0 +1,518 @@
+<%- include('../partials/header') %>
+
+<div class="container-fluid">
+    <div class="row">
+        <%- include('../partials/sidebar') %>
+        
+        <div class="col-md-9 col-lg-10 main-content">
+            <!-- 面包屑导航 -->
+            <nav aria-label="breadcrumb" class="mb-4">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="/dashboard">仪表板</a></li>
+                    <li class="breadcrumb-item"><a href="/admin/managers">管理员管理</a></li>
+                    <li class="breadcrumb-item active" aria-current="page"><%= title %></li>
+                </ol>
+            </nav>
+
+            <div class="main-container">
+                <script src="https://unpkg.com/qrcode@1.5.3/build/qrcode.min.js" 
+                        onerror="this.onerror=null; this.src='/js/qrcode.min.js'"></script>
+                <style>
+                    .main-container {
+                        max-width: 800px;
+                        margin: 0 auto;
+                        padding: 20px;
+                    }
+                    .card {
+                        border: none;
+                        border-radius: 15px;
+                        box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+                    }
+                    .card-header {
+                        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                        color: white;
+                        border-radius: 15px 15px 0 0 !important;
+                        padding: 20px;
+                        border: none;
+                    }
+                    .form-control, .form-select {
+                        border-radius: 10px;
+                        border: 2px solid #e9ecef;
+                        padding: 12px 15px;
+                        font-size: 16px;
+                    }
+                    .btn {
+                        border-radius: 10px;
+                        padding: 12px 30px;
+                        font-weight: 600;
+                        transition: all 0.3s ease;
+                    }
+                    .btn-primary {
+                        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                        border: none;
+                    }
+                    .btn-primary:hover {
+                        transform: translateY(-2px);
+                        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+                    }
+                    .qr-section {
+                        display: none;
+                        text-align: center;
+                        padding: 30px;
+                        background: #f8f9fa;
+                        border-radius: 15px;
+                        margin-top: 20px;
+                    }
+                    .qr-code-container {
+                        margin: 20px 0;
+                        padding: 20px;
+                        background: white;
+                        border-radius: 10px;
+                        display: inline-block;
+                    }
+                    .status-indicator {
+                        margin-top: 20px;
+                        padding: 15px;
+                        border-radius: 10px;
+                        font-weight: 600;
+                    }
+                    .status-waiting {
+                        background: #fff3cd;
+                        color: #856404;
+                        border: 1px solid #ffeeba;
+                    }
+                    .status-scanned {
+                        background: #d1ecf1;
+                        color: #0c5460;
+                        border: 1px solid #bee5eb;
+                    }
+                    .status-completed {
+                        background: #d4edda;
+                        color: #155724;
+                        border: 1px solid #c3e6cb;
+                    }
+                    .status-error {
+                        background: #f8d7da;
+                        color: #721c24;
+                        border: 1px solid #f5c6cb;
+                    }
+                    .user-info {
+                        display: none;
+                        margin-top: 20px;
+                        padding: 20px;
+                        background: white;
+                        border-radius: 10px;
+                        border: 2px solid #28a745;
+                    }
+                    .spinner-border {
+                        width: 3rem;
+                        height: 3rem;
+                    }
+                </style>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h4 class="mb-0">
+                            <i class="fas fa-user-plus me-2"></i>
+                            <%= title %>
+                        </h4>
+                        <p class="mb-0 mt-2 opacity-75">通过微信扫码添加新的管理员</p>
+                    </div>
+                    <div class="card-body p-4">
+                        <!-- 门店选择表单 -->
+                        <div id="storeForm">
+                            <form id="managerForm">
+                                <div class="mb-4">
+                                    <label for="storeSelect" class="form-label">
+                                        <i class="fas fa-store me-2"></i>
+                                        选择管理范围
+                                    </label>
+                                    <select class="form-select" id="storeSelect" name="storeId" required>
+                                        <option value="">请选择管理范围...</option>
+                                        <option value="0">全部酒店</option>
+                                        <% stores.forEach(store => { %>
+                                        <option value="<%= store.id %>"><%= store.name %></option>
+                                        <% }); %>
+                                    </select>
+                                </div>
+                                <div class="d-grid">
+                                    <button type="submit" class="btn btn-primary btn-lg">
+                                        <i class="fas fa-qrcode me-2"></i>
+                                        生成授权二维码
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- 二维码展示区域 -->
+                        <div id="qrSection" class="qr-section">
+                            <h5 class="mb-3">
+                                <i class="fas fa-qrcode me-2"></i>
+                                请使用微信扫描二维码
+                            </h5>
+                            <div class="qr-code-container">
+                                <canvas id="qrCanvas"></canvas>
+                            </div>
+                            <p class="text-muted">扫码后等待管理员授权并填写姓名</p>
+                            
+                            <!-- 域名显示 -->
+                            <div class="alert alert-info mt-3" id="domainInfo" style="display: none;">
+                                <small>
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    <strong>回调域名：</strong><span id="currentDomain"></span>
+                                </small>
+                            </div>
+                            
+                            <!-- 状态指示器 -->
+                            <div id="statusIndicator" class="status-indicator status-waiting">
+                                <div class="spinner-border text-primary me-2" role="status" aria-hidden="true"></div>
+                                等待扫码...
+                            </div>
+
+                            <!-- 用户信息显示 -->
+                            <div id="userInfo" class="user-info">
+                                <h6 class="text-success mb-3">
+                                    <i class="fas fa-check-circle me-2"></i>
+                                    扫码成功！
+                                </h6>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <img id="userAvatar" src="" alt="用户头像" class="rounded-circle" width="60" height="60">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <p class="mb-1"><strong>用户昵称：</strong><span id="userNickname"></span></p>
+                                        <p class="mb-0"><strong>管理范围：</strong><span id="selectedStore"></span></p>
+                                    </div>
+                                </div>
+                                
+                                <div class="mt-3">
+                                    <div class="mb-3">
+                                        <label for="realNameInput" class="form-label">真实姓名</label>
+                                        <input type="text" class="form-control" id="realNameInput" placeholder="请输入真实姓名" required>
+                                    </div>
+                                    <button type="button" class="btn btn-success" id="confirmAddBtn">
+                                        <i class="fas fa-user-check me-2"></i>
+                                        确认添加为管理员
+                                    </button>
+                                    <button type="button" class="btn btn-secondary ms-2" id="cancelAddBtn">
+                                        <i class="fas fa-times me-2"></i>
+                                        取消
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="mt-3">
+                                <button type="button" class="btn btn-outline-secondary" id="backToFormBtn">
+                                    <i class="fas fa-arrow-left me-2"></i>
+                                    返回重新选择
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+                <script>
+                    let currentSessionId = null;
+                    let statusCheckInterval = null;
+                    let currentStoreInfo = null;
+
+                    document.getElementById('managerForm').addEventListener('submit', async function(e) {
+                        e.preventDefault();
+                        
+                        const storeSelect = document.getElementById('storeSelect');
+                        const storeId = storeSelect.value;
+                        const storeName = storeSelect.options[storeSelect.selectedIndex].text;
+                        
+                        if (!storeId) {
+                            alert('请选择管理范围');
+                            return;
+                        }
+                        
+                        // 保存当前门店信息
+                        currentStoreInfo = { storeId, storeName };
+                        
+                        try {
+                            const response = await fetch('/admin/add-manager/generate-qr', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json'
+                                },
+                                body: JSON.stringify({ storeId, storeName })
+                            });
+                            
+                            const result = await response.json();
+                            
+                            if (result.success) {
+                                currentSessionId = result.sessionId;
+                                showQRCode(result.qrCodeUrl);
+                                showDomainInfo(result.qrCodeUrl);
+                                startStatusCheck();
+                            } else {
+                                alert('生成二维码失败：' + result.message);
+                            }
+                        } catch (error) {
+                            alert('生成二维码失败：' + error.message);
+                        }
+                    });
+
+                    function showQRCode(url) {
+                        // 隐藏表单，显示二维码
+                        document.getElementById('storeForm').style.display = 'none';
+                        document.getElementById('qrSection').style.display = 'block';
+
+                        // 检查QRCode是否已加载
+                        if (typeof QRCode === 'undefined') {
+                            console.warn('QRCode库未加载，尝试加载本地版本...');
+                            loadLocalQRCode().then(() => {
+                                generateQRCode(url);
+                            }).catch(() => {
+                                showFallbackQR(url);
+                            });
+                        } else {
+                            generateQRCode(url);
+                        }
+                    }
+
+                    function generateQRCode(url) {
+                        // 生成二维码
+                        const canvas = document.getElementById('qrCanvas');
+                        console.log('生成二维码URL:', url);
+                        try {
+                            QRCode.toCanvas(canvas, url, {
+                                width: 256,
+                                margin: 1,
+                                errorCorrectionLevel: 'M',
+                                color: {
+                                    dark: '#000000',
+                                    light: '#FFFFFF'
+                                }
+                            }, function (error) {
+                                if (error) {
+                                    console.error('二维码生成失败:', error);
+                                    showFallbackQR(url);
+                                } else {
+                                    console.log('二维码生成成功');
+                                }
+                            });
+                        } catch (error) {
+                            console.error('QRCode.toCanvas调用失败:', error);
+                            showFallbackQR(url);
+                        }
+                    }
+
+                    function loadLocalQRCode() {
+                        return new Promise((resolve, reject) => {
+                            const script = document.createElement('script');
+                            script.src = '/js/qrcode.min.js';
+                            script.onload = resolve;
+                            script.onerror = reject;
+                            document.head.appendChild(script);
+                        });
+                    }
+
+                    function showFallbackQR(url) {
+                        // 备用方案：显示文本链接
+                        const canvas = document.getElementById('qrCanvas');
+                        const ctx = canvas.getContext('2d');
+
+                        canvas.width = 200;
+                        canvas.height = 200;
+
+                        // 绘制背景
+                        ctx.fillStyle = '#f8f9fa';
+                        ctx.fillRect(0, 0, 200, 200);
+
+                        // 绘制边框
+                        ctx.strokeStyle = '#dee2e6';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(1, 1, 198, 198);
+
+                        // 绘制文本
+                        ctx.fillStyle = '#6c757d';
+                        ctx.font = '14px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('二维码生成失败', 100, 80);
+                        ctx.fillText('请复制以下链接:', 100, 100);
+
+                        // 显示链接
+                        const linkElement = document.createElement('div');
+                        linkElement.style.marginTop = '10px';
+                        linkElement.innerHTML = `
+                            <small class="text-muted">请在微信中打开以下链接:</small><br>
+                            <a href="${url}" target="_blank" class="btn btn-sm btn-outline-primary mt-2">
+                                打开授权页面
+                            </a>
+                        `;
+
+                        const qrContainer = document.querySelector('.qr-code-container');
+                        qrContainer.appendChild(linkElement);
+                    }
+
+                    function showDomainInfo(authUrl) {
+                        // 显示域名信息
+                        try {
+                            const url = new URL(authUrl);
+                            const domain = url.origin;
+
+                            document.getElementById('currentDomain').textContent = domain;
+                            document.getElementById('domainInfo').style.display = 'block';
+                        } catch (error) {
+                            console.warn('无法解析域名信息:', error);
+                        }
+                    }
+
+                    function startStatusCheck() {
+                        statusCheckInterval = setInterval(checkStatus, 2000);
+                    }
+
+                    function stopStatusCheck() {
+                        if (statusCheckInterval) {
+                            clearInterval(statusCheckInterval);
+                            statusCheckInterval = null;
+                        }
+                    }
+
+                    async function checkStatus() {
+                        if (!currentSessionId) return;
+
+                        try {
+                            const response = await fetch(`/admin/add-manager/check-status/${currentSessionId}`);
+                            const result = await response.json();
+
+                            if (result.success) {
+                                updateStatus(result.status, result.userInfo);
+                            } else {
+                                updateStatus('expired');
+                                stopStatusCheck();
+                            }
+                        } catch (error) {
+                            console.error('检查状态失败:', error);
+                        }
+                    }
+
+                    function updateStatus(status, userInfo = null) {
+                        const indicator = document.getElementById('statusIndicator');
+                        const userInfoDiv = document.getElementById('userInfo');
+                        const selectedStoreSpan = document.getElementById('selectedStore');
+
+                        // 更新门店信息显示
+                        if (selectedStoreSpan && currentStoreInfo) {
+                            selectedStoreSpan.textContent = currentStoreInfo.storeName;
+                        }
+
+                        switch (status) {
+                            case 'waiting':
+                                indicator.className = 'status-indicator status-waiting';
+                                indicator.innerHTML = '<div class="spinner-border text-primary me-2" role="status"></div>等待扫码...';
+                                userInfoDiv.style.display = 'none';
+                                break;
+
+                            case 'scanned':
+                                indicator.className = 'status-indicator status-scanned';
+                                indicator.innerHTML = '<i class="fas fa-check me-2"></i>扫码成功，等待确认';
+
+                                if (userInfo) {
+                                    document.getElementById('userNickname').textContent = userInfo.nickname || '未知用户';
+                                    document.getElementById('userAvatar').src = userInfo.headimgurl || '/images/default-avatar.png';
+                                    userInfoDiv.style.display = 'block';
+                                }
+                                break;
+
+                            case 'completed':
+                                indicator.className = 'status-indicator status-completed';
+                                indicator.innerHTML = '<i class="fas fa-check-circle me-2"></i>添加完成！';
+                                userInfoDiv.style.display = 'none';
+                                stopStatusCheck();
+                                break;
+
+                            case 'error':
+                            case 'expired':
+                                indicator.className = 'status-indicator status-error';
+                                indicator.innerHTML = '<i class="fas fa-times me-2"></i>会话已过期，请重新生成';
+                                userInfoDiv.style.display = 'none';
+                                stopStatusCheck();
+                                break;
+                        }
+                    }
+
+                    // 确认添加管理员
+                    document.getElementById('confirmAddBtn').addEventListener('click', async function() {
+                        const realName = document.getElementById('realNameInput').value.trim();
+
+                        if (!realName) {
+                            alert('请输入真实姓名');
+                            return;
+                        }
+
+                        if (!currentSessionId) {
+                            alert('会话信息丢失，请重新生成二维码');
+                            return;
+                        }
+
+                        try {
+                            const response = await fetch('/admin/add-manager/confirm', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json'
+                                },
+                                body: JSON.stringify({
+                                    sessionId: currentSessionId,
+                                    realName: realName
+                                })
+                            });
+
+                            const result = await response.json();
+
+                            if (result.success) {
+                                updateStatus('completed');
+                                alert(`管理员添加成功！\n姓名：${result.managerInfo.realName}\n管理范围：${result.managerInfo.storeName}`);
+
+                                // 3秒后自动返回表单
+                                setTimeout(() => {
+                                    resetForm();
+                                }, 3000);
+                            } else {
+                                alert('添加管理员失败：' + result.message);
+                            }
+                        } catch (error) {
+                            alert('添加管理员失败：' + error.message);
+                        }
+                    });
+
+                    // 取消添加
+                    document.getElementById('cancelAddBtn').addEventListener('click', function() {
+                        if (confirm('确定要取消添加这个管理员吗？')) {
+                            resetForm();
+                        }
+                    });
+
+                    // 返回表单
+                    document.getElementById('backToFormBtn').addEventListener('click', function() {
+                        resetForm();
+                    });
+
+                    function resetForm() {
+                        stopStatusCheck();
+                        currentSessionId = null;
+                        currentStoreInfo = null;
+
+                        document.getElementById('storeForm').style.display = 'block';
+                        document.getElementById('qrSection').style.display = 'none';
+                        document.getElementById('domainInfo').style.display = 'none';
+                        document.getElementById('storeSelect').value = '';
+                        document.getElementById('realNameInput').value = '';
+                    }
+
+                    // 页面卸载时停止状态检查
+                    window.addEventListener('beforeunload', function() {
+                        stopStatusCheck();
+                    });
+                </script>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<%- include('../partials/footer') %>

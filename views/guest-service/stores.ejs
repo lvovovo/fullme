@@ -22,8 +22,13 @@
 
             <!-- 门店列表 -->
             <div class="card">
-                <div class="card-header">
+                <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">门店列表</h5>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-danger" onclick="batchDeleteStores()">
+                            <i class="fas fa-trash"></i> 批量删除
+                        </button>
+                    </div>
                 </div>
                 <div class="card-body">
                     <% if (stores && stores.length > 0) { %>
@@ -31,6 +36,9 @@
                         <table class="table table-hover sortable">
                             <thead>
                                 <tr>
+                                    <th>
+                                        <input type="checkbox" id="selectAll" class="form-check-input">
+                                    </th>
                                     <th data-sort="text">门店名称</th>
                                     <th data-sort="number">房间数</th>
                                     <th data-sort="number">可用</th>
@@ -44,13 +52,14 @@
                                 <% stores.forEach(function(store) { %>
                                 <tr>
                                     <td>
-                                        <strong><%= store.name %></strong>
+                                        <input type="checkbox" class="form-check-input store-checkbox" value="<%= store.id %>">
                                     </td>
-                                    <td><%= store.room_count || 0 %></td>
-                                    <td><span class="badge bg-success"><%= store.available_rooms || 0 %></span></td>
-                                    <td><span class="badge bg-danger"><%= store.occupied_rooms || 0 %></span></td>
-                                    <td><span class="badge bg-warning"><%= store.maintenance_rooms || 0 %></span></td>
-                                    <td><%= new Date(store.created_at).toLocaleDateString('zh-CN', {timeZone: 'Asia/Shanghai'}) %></td>
+                                    <td><%= store.name %></td>
+                                    <td><%= store.total_rooms || 0 %></td>
+                                    <td><%= store.available_rooms || 0 %></td>
+                                    <td><%= store.occupied_rooms || 0 %></td>
+                                    <td><%= store.maintenance_rooms || 0 %></td>
+                                    <td><%= new Date(store.created_at).toLocaleDateString() %></td>
                                     <td>
                                         <div class="btn-group btn-group-sm">
                                             <button class="btn btn-outline-primary" onclick="editStore(<%= store.id %>, '<%= store.name %>')">
@@ -132,6 +141,12 @@
 </div>
 
 <script>
+    // 全选功能
+    document.getElementById('selectAll').addEventListener('change', function() {
+        const checkboxes = document.querySelectorAll('.store-checkbox');
+        checkboxes.forEach(cb => cb.checked = this.checked);
+    });
+
     // 显示添加门店模态框
     function showAddStoreModal() {
         document.getElementById('addStoreForm').reset();
@@ -234,6 +249,39 @@
             })
             .catch(error => {
                 console.error('删除门店失败:', error);
+                Utils.showError('网络错误，请稍后重试');
+            });
+        });
+    }
+
+    // 批量删除门店
+    function batchDeleteStores() {
+        const selected = Array.from(document.querySelectorAll('.store-checkbox:checked')).map(cb => cb.value);
+        
+        if (selected.length === 0) {
+            Utils.showError('请选择要删除的门店');
+            return;
+        }
+        
+        Utils.confirm(`确定要删除选中的 ${selected.length} 个门店吗？此操作不可撤销。`, function() {
+            fetch('/guest-service/stores/batch-delete', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ storeIds: selected })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    Utils.showSuccess(data.message || `成功删除 ${selected.length} 个门店`);
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    Utils.showError(data.message || '批量删除失败');
+                }
+            })
+            .catch(error => {
+                console.error('批量删除失败:', error);
                 Utils.showError('网络错误，请稍后重试');
             });
         });

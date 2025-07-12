@@ -97,7 +97,7 @@ class WechatService {
   }
 
   /**
-   * 发送新反馈通知消息
+   * 发送新反馈通知（投诉建议通知）
    * @param {Object} feedbackData - 反馈数据
    * @returns {Promise<Object>} 发送结果
    */
@@ -110,43 +110,43 @@ class WechatService {
 
       // 获取有权限接收该门店通知的用户
       const receivers = await WechatPermission.getNotificationReceivers(feedbackData.storeId);
-      
+
       if (receivers.length === 0) {
         console.log('没有用户有权限接收该门店的通知');
         return { success: false, message: '没有授权用户' };
       }
 
-      // 准备模板数据
+      // 🔥 工单投诉通知 - 统一使用模板ID wBArlOcFWkvvdgYJVZworyFy4tylnLEyKfOBKjjNS1Q
+      // 模板格式：工单号{{character_string1.DATA}} 投诉门店{{thing5.DATA}} 投诉原因{{thing2.DATA}} 负责人{{thing6.DATA}}
       const templateData = {
-        thing1: {
-          value: '客房反馈通知',
-          color: '#173177'
-        },
-        character_string2: {
-          value: `${feedbackData.storeName}-${feedbackData.roomNumber}`,
-          color: '#173177'
-        },
-        phone_number3: {
-          value: feedbackData.contact || '未留联系方式',
-          color: '#173177'
-        },
-        time4: {
-          value: this.formatDate(new Date()),
+        character_string1: {
+          value: feedbackData.contact || feedbackData.user_phone || `FB${feedbackData.id}`, // 工单号：优先使用电话号码
           color: '#173177'
         },
         thing5: {
-          value: this.truncateText(feedbackData.content, 20),
+          value: `${feedbackData.storeName || '珠海海印店'}-${feedbackData.roomNumber || '111'}`, // 投诉门店
           color: '#173177'
+        },
+        thing2: {
+          value: this.truncateText(feedbackData.content || feedbackData.feedback_content, 20), // 投诉原因
+          color: '#666666'
+        },
+        thing6: {
+          value: '待接单', // 负责人：新工单默认为待接单
+          color: '#FF8C00'
         }
       };
 
       const results = [];
       for (const openId of receivers) {
+        // 跳转到反馈详情页面
+        const jumpUrl = `${process.env.BASE_URL || 'http://8.138.197.23:3000'}/wechat/feedback-detail/${feedbackData.id}?openid=${encodeURIComponent(openId)}`;
+
         const result = await this.sendTemplateMessage(
           openId,
           wechatConfig.templates.newFeedback,
           templateData,
-          `${process.env.BASE_URL || 'http://localhost:3000'}/wechat/feedback/${feedbackData.id}`
+          jumpUrl
         );
         results.push({ openId, ...result });
       }
@@ -154,7 +154,8 @@ class WechatService {
       return {
         success: true,
         results,
-        receiverCount: receivers.length
+        receiverCount: receivers.length,
+        messageType: 'new_feedback'
       };
     } catch (error) {
       console.error('发送新反馈通知失败:', error);
@@ -166,7 +167,7 @@ class WechatService {
   }
 
   /**
-   * 发送进度更新通知
+   * 发送进度更新通知（处理中通知）
    * @param {Object} feedbackData - 反馈数据
    * @returns {Promise<Object>} 发送结果
    */
@@ -179,42 +180,46 @@ class WechatService {
 
       // 获取有权限接收该门店通知的用户
       const receivers = await WechatPermission.getNotificationReceivers(feedbackData.storeId);
-      
+
       if (receivers.length === 0) {
         console.log('没有用户有权限接收该门店的通知');
         return { success: false, message: '没有授权用户' };
       }
 
+      // 获取处理人姓名
+      const handlerName = await this.getHandlerName(feedbackData.handlerId, feedbackData.handlerOpenId) || feedbackData.handlerName || '工作人员';
+
+      // 🔄 工单进度通知 - 统一使用模板ID wBArlOcFWkvvdgYJVZworyFy4tylnLEyKfOBKjjNS1Q
+      // 模板格式：工单号{{character_string1.DATA}} 投诉门店{{thing5.DATA}} 投诉原因{{thing2.DATA}} 负责人{{thing6.DATA}}
       const templateData = {
-        thing1: {
-          value: '服务进度通知',
+        character_string1: {
+          value: feedbackData.contact || feedbackData.user_phone || `FB${feedbackData.id}`, // 工单号：优先使用电话号码
           color: '#173177'
         },
-        character_string2: {
-          value: `${feedbackData.storeName}-${feedbackData.roomNumber}`,
+        thing5: {
+          value: `${feedbackData.storeName || '门店'}-${feedbackData.roomNumber || '房间号'}`, // 投诉门店
           color: '#173177'
         },
-        phone_number3: {
-          value: feedbackData.contact || '未留联系方式',
-          color: '#173177'
+        thing2: {
+          value: this.truncateText(feedbackData.content || feedbackData.feedback_content, 20), // 投诉原因
+          color: '#666666'
         },
-        thing4: {
-          value: `${feedbackData.handlerName}已接单`,
-          color: '#173177'
-        },
-        time5: {
-          value: this.formatDate(new Date()),
-          color: '#173177'
+        thing6: {
+          value: `${handlerName}-处理中`, // 负责人：名字-处理中
+          color: '#FF8C00'
         }
       };
 
       const results = [];
       for (const openId of receivers) {
+        // 跳转到反馈详情页面
+        const jumpUrl = `${process.env.BASE_URL || 'http://8.138.197.23:3000'}/wechat/feedback-detail/${feedbackData.id}?openid=${encodeURIComponent(openId)}`;
+
         const result = await this.sendTemplateMessage(
           openId,
           wechatConfig.templates.progressUpdate,
           templateData,
-          `${process.env.BASE_URL || 'http://localhost:3000'}/wechat/feedback/${feedbackData.id}`
+          jumpUrl
         );
         results.push({ openId, ...result });
       }
@@ -222,10 +227,11 @@ class WechatService {
       return {
         success: true,
         results,
-        receiverCount: receivers.length
+        receiverCount: receivers.length,
+        messageType: 'progress_update'
       };
     } catch (error) {
-      console.error('发送进度通知失败:', error);
+      console.error('发送进度更新通知失败:', error);
       return {
         success: false,
         error: error.message
@@ -247,42 +253,46 @@ class WechatService {
 
       // 获取有权限接收该门店通知的用户
       const receivers = await WechatPermission.getNotificationReceivers(feedbackData.storeId);
-      
+
       if (receivers.length === 0) {
         console.log('没有用户有权限接收该门店的通知');
         return { success: false, message: '没有授权用户' };
       }
 
+      // 获取处理人姓名
+      const handlerName = await this.getHandlerName(feedbackData.handlerId, feedbackData.handlerOpenId) || feedbackData.handlerName || '工作人员';
+
+      // ✅ 工单完成通知 - 统一使用模板ID wBArlOcFWkvvdgYJVZworyFy4tylnLEyKfOBKjjNS1Q
+      // 模板格式：工单号{{character_string1.DATA}} 投诉门店{{thing5.DATA}} 投诉原因{{thing2.DATA}} 负责人{{thing6.DATA}}
       const templateData = {
-        thing1: {
-          value: '服务完成通知',
+        character_string1: {
+          value: feedbackData.contact || feedbackData.user_phone || `FB${feedbackData.id}`, // 工单号：优先使用电话号码
           color: '#173177'
         },
-        character_string2: {
-          value: `${feedbackData.storeName}-${feedbackData.roomNumber}`,
+        thing5: {
+          value: `${feedbackData.storeName || '门店'}-${feedbackData.roomNumber || '房间号'}`, // 投诉门店
           color: '#173177'
         },
-        phone_number3: {
-          value: feedbackData.contact || '未留联系方式',
-          color: '#173177'
+        thing2: {
+          value: this.truncateText(feedbackData.content || feedbackData.feedback_content, 20), // 投诉原因
+          color: '#666666'
         },
-        thing4: {
-          value: '已完成处理',
-          color: '#173177'
-        },
-        time5: {
-          value: this.formatDate(new Date()),
-          color: '#173177'
+        thing6: {
+          value: `${handlerName}-已完成`, // 负责人：名字-已完成
+          color: '#00AA00'
         }
       };
 
       const results = [];
       for (const openId of receivers) {
+        // 跳转到反馈详情页面
+        const jumpUrl = `${process.env.BASE_URL || 'http://8.138.197.23:3000'}/wechat/feedback-detail/${feedbackData.id}?openid=${encodeURIComponent(openId)}`;
+
         const result = await this.sendTemplateMessage(
           openId,
           wechatConfig.templates.completion,
           templateData,
-          `${process.env.BASE_URL || 'http://localhost:3000'}/wechat/feedback/${feedbackData.id}`
+          jumpUrl
         );
         results.push({ openId, ...result });
       }
@@ -290,7 +300,8 @@ class WechatService {
       return {
         success: true,
         results,
-        receiverCount: receivers.length
+        receiverCount: receivers.length,
+        messageType: 'completion'
       };
     } catch (error) {
       console.error('发送完成通知失败:', error);
@@ -321,52 +332,315 @@ class WechatService {
         return { success: false, message: '未配置超级管理员' };
       }
 
+      // 权限申请通知模板数据 - 使用正确的参数格式
       const templateData = {
         thing1: {
-          value: '权限申请通知',
+          value: '🔑 权限申请通知',
           color: '#173177'
         },
-        name2: {
-          value: requestData.realName,
+        character_string2: {
+          value: requestData.storeId || '门店ID',
           color: '#173177'
         },
-        thing3: {
-          value: requestData.storeName,
+        phone_number3: {
+          value: requestData.phone || '未提供',
           color: '#173177'
         },
-        phone_number4: {
-          value: requestData.phone,
+        thing4: {
+          value: `${requestData.realName}申请${requestData.storeName}权限`,
           color: '#173177'
         },
-        time5: {
-          value: this.formatDate(new Date()),
+        time35: {
+          value: new Date().toLocaleString('zh-CN'),
           color: '#173177'
+        },
+        thing9: {
+          value: requestData.storeName || '未知门店',
+          color: '#173177'
+        },
+        thing5: {
+          value: '待审核',
+          color: '#856404'
+        },
+        thing6: {
+          value: '权限申请',
+          color: '#173177'
+        },
+        thing7: {
+          value: '高优先级',
+          color: '#dc3545'
+        },
+        thing8: {
+          value: requestData.reason ? requestData.reason.substring(0, 20) + '...' : '无备注',
+          color: '#666666'
         }
       };
 
-      const results = [];
-      for (const openId of adminOpenIds) {
-        const result = await this.sendTemplateMessage(
-          openId,
-          wechatConfig.templates.permissionRequest,
-          templateData,
-          `${process.env.BASE_URL || 'http://localhost:3000'}/wechat/admin/permissions`
-        );
-        results.push({ openId, ...result });
+      const url = `${process.env.BASE_URL}/wechat/admin/permissions?openid={{openid}}`;
+      
+      let successCount = 0;
+      let notificationResults = [];
+
+      // 向每位管理员发送通知
+      for (const adminOpenid of adminOpenIds) {
+        try {
+          const actualUrl = url.replace('{{openid}}', encodeURIComponent(adminOpenid));
+          
+          const result = await this.sendTemplateMessage(
+            adminOpenid,
+            wechatConfig.templates.permissionRequest || wechatConfig.templates.feedback,
+            templateData,
+            actualUrl
+          );
+
+          if (result.success) {
+            successCount++;
+            notificationResults.push({
+              openid: adminOpenid,
+              success: true,
+              messageId: result.messageId
+            });
+          } else {
+            notificationResults.push({
+              openid: adminOpenid,
+              success: false,
+              error: result.error
+            });
+          }
+        } catch (error) {
+          console.error(`发送权限申请通知给管理员 ${adminOpenid} 失败:`, error);
+          notificationResults.push({
+            openid: adminOpenid,
+            success: false,
+            error: error.message
+          });
+        }
       }
 
+      console.log(`权限申请通知已发送给 ${successCount}/${adminOpenIds.length} 位管理员`);
+
       return {
-        success: true,
-        results,
-        receiverCount: adminOpenIds.length
+        success: successCount > 0,
+        message: successCount > 0 ? 
+          `通知已发送给 ${successCount} 位管理员` : 
+          '没有成功发送任何通知',
+        receiverCount: successCount,
+        totalAdmins: adminOpenIds.length,
+        results: notificationResults
       };
+
     } catch (error) {
       console.error('发送权限申请通知失败:', error);
       return {
         success: false,
-        error: error.message
+        message: '发送通知失败: ' + error.message
       };
     }
+  }
+
+  /**
+   * 发送权限审核结果通知（给申请用户）
+   * @param {Object} resultData - 审核结果数据
+   * @returns {Promise<Object>} 发送结果
+   */
+  async sendPermissionResultNotification(resultData) {
+    try {
+      if (!wechatConfig.notification.enabled) {
+        console.log('微信推送未启用');
+        return { success: false, message: '微信推送未启用' };
+      }
+
+      const { openid, status, storeName, adminName, reason = '' } = resultData;
+      
+      if (!openid) {
+        return { success: false, message: '用户OpenID不能为空' };
+      }
+
+      // 审核结果通知模板数据 - 使用正确的参数格式
+      const isApproved = status === 'approved';
+      const templateData = {
+        thing1: {
+          value: isApproved ? '✅ 权限审核通过' : '❌ 权限审核未通过',
+          color: isApproved ? '#28a745' : '#dc3545'
+        },
+        character_string2: {
+          value: storeName ? storeName.substring(0, 20) : '门店',
+          color: '#173177'
+        },
+        phone_number3: {
+          value: 'SYSTEM',
+          color: '#173177'
+        },
+        thing4: {
+          value: isApproved ? `您已获得${storeName}工单处理权限` : `${storeName}权限申请被拒绝`,
+          color: isApproved ? '#28a745' : '#dc3545'
+        },
+        time35: {
+          value: new Date().toLocaleString('zh-CN'),
+          color: '#173177'
+        },
+        thing9: {
+          value: storeName || '系统通知',
+          color: '#173177'
+        },
+        thing5: {
+          value: isApproved ? '已生效' : '已拒绝',
+          color: isApproved ? '#28a745' : '#dc3545'
+        },
+        thing6: {
+          value: '权限审核',
+          color: '#173177'
+        },
+        thing7: {
+          value: adminName || '系统管理员',
+          color: '#173177'
+        },
+        thing8: {
+          value: reason ? reason.substring(0, 20) + '...' : '无备注',
+          color: '#666666'
+        }
+      };
+
+      const url = isApproved ? 
+        `${process.env.BASE_URL}/wechat/feedback?openid=${encodeURIComponent(openid)}` :
+        `${process.env.BASE_URL}/wechat/apply?openid=${encodeURIComponent(openid)}`;
+      
+      const result = await this.sendTemplateMessage(
+        openid,
+        wechatConfig.templates.permissionResult || wechatConfig.templates.feedback,
+        templateData,
+        url
+      );
+
+      if (result.success) {
+        console.log(`权限审核结果通知已发送给用户 ${openid}`);
+      }
+
+      return result;
+
+    } catch (error) {
+      console.error('发送权限审核结果通知失败:', error);
+      return {
+        success: false,
+        message: '发送通知失败: ' + error.message
+      };
+    }
+  }
+
+  /**
+   * 处理微信消息
+   * @param {Object} messageData - 微信消息数据
+   */
+  async handleMessage(messageData) {
+    try {
+      const { ToUserName, FromUserName, CreateTime, MsgType, Content, Event } = messageData;
+
+      console.log('收到微信消息:', { FromUserName, MsgType, Content, Event });
+
+      // 处理不同类型的消息
+      switch (MsgType) {
+        case 'text':
+          return await this.handleTextMessage(FromUserName, ToUserName, Content);
+        case 'event':
+          return await this.handleEventMessage(FromUserName, ToUserName, Event);
+        default:
+          return this.createTextResponse(FromUserName, ToUserName, '感谢您的消息，我们已收到。如需反馈问题，请扫描房间内的二维码。');
+      }
+    } catch (error) {
+      console.error('处理微信消息失败:', error);
+      return this.createTextResponse(messageData.FromUserName, messageData.ToUserName, '系统繁忙，请稍后再试。');
+    }
+  }
+
+  /**
+   * 处理文本消息
+   */
+  async handleTextMessage(fromUser, toUser, content) {
+    try {
+      // 加载自动回复配置
+      const autoReplyConfig = require('../config/wechat-auto-reply');
+      const lowerContent = content.toLowerCase().trim();
+
+      // 按优先级排序规则
+      const sortedRules = autoReplyConfig.textRules.sort((a, b) => a.priority - b.priority);
+
+      // 遍历规则查找匹配
+      for (const rule of sortedRules) {
+        let matched = false;
+
+        for (const keyword of rule.keywords) {
+          if (rule.matchType === 'exact') {
+            // 完全匹配
+            if (lowerContent === keyword.toLowerCase()) {
+              matched = true;
+              break;
+            }
+          } else {
+            // 包含匹配（默认）
+            if (lowerContent.includes(keyword.toLowerCase())) {
+              matched = true;
+              break;
+            }
+          }
+        }
+
+        if (matched) {
+          console.log(`匹配到自动回复规则: ${rule.name}`);
+          return this.createTextResponse(fromUser, toUser, rule.reply);
+        }
+      }
+
+      // 没有匹配到任何规则，使用默认回复
+      console.log('使用默认回复');
+      return this.createTextResponse(fromUser, toUser, autoReplyConfig.defaultReply);
+
+    } catch (error) {
+      console.error('处理文本消息失败:', error);
+      // 加载配置失败时的备用回复
+      return this.createTextResponse(fromUser, toUser,
+        '您好！欢迎使用富米内部系统。\n\n如需反馈房间问题，请扫描房间内的二维码。\n\n回复"帮助"查看更多功能。');
+    }
+  }
+
+  /**
+   * 处理事件消息
+   */
+  async handleEventMessage(fromUser, toUser, event) {
+    try {
+      // 加载自动回复配置
+      const autoReplyConfig = require('../config/wechat-auto-reply');
+
+      switch (event) {
+        case 'subscribe':
+          console.log(`用户 ${fromUser} 关注公众号`);
+          return this.createTextResponse(fromUser, toUser, autoReplyConfig.eventReplies.subscribe);
+        case 'unsubscribe':
+          console.log(`用户 ${fromUser} 取消关注`);
+          return autoReplyConfig.eventReplies.unsubscribe;
+        default:
+          console.log(`收到未知事件: ${event}`);
+          return this.createTextResponse(fromUser, toUser, autoReplyConfig.eventReplies.default);
+      }
+    } catch (error) {
+      console.error('处理事件消息失败:', error);
+      // 配置加载失败时的备用回复
+      return this.createTextResponse(fromUser, toUser,
+        '感谢您的关注！如需反馈问题，请扫描房间内的二维码。');
+    }
+  }
+
+  /**
+   * 创建文本回复消息
+   */
+  createTextResponse(toUser, fromUser, content) {
+    const timestamp = Math.floor(Date.now() / 1000);
+    return `<xml>
+<ToUserName><![CDATA[${toUser}]]></ToUserName>
+<FromUserName><![CDATA[${fromUser}]]></FromUserName>
+<CreateTime>${timestamp}</CreateTime>
+<MsgType><![CDATA[text]]></MsgType>
+<Content><![CDATA[${content}]]></Content>
+</xml>`;
   }
 
   /**
@@ -377,6 +651,63 @@ class WechatService {
   async sendFeedbackNotification(feedbackData) {
     // 为了向后兼容，调用新的方法
     return await this.sendNewFeedbackNotification(feedbackData);
+  }
+
+  /**
+   * 获取处理人姓名
+   * @param {number} handlerId - 处理人ID
+   * @param {string} handlerOpenId - 处理人OpenID
+   * @returns {Promise<string>} 处理人姓名
+   */
+  async getHandlerName(handlerId, handlerOpenId) {
+    try {
+      const { query } = require('../config/database');
+      
+      // 优先通过handlerId查询用户表
+      if (handlerId) {
+        const users = await query('SELECT username FROM users WHERE id = ?', [handlerId]);
+        if (users.length > 0) {
+          return users[0].username;
+        }
+      }
+      
+      // 通过OpenID查询微信权限表获取真实姓名
+      if (handlerOpenId) {
+        const permissions = await query('SELECT real_name FROM wechat_permissions WHERE openid = ?', [handlerOpenId]);
+        if (permissions.length > 0 && permissions[0].real_name) {
+          return permissions[0].real_name;
+        }
+      }
+      
+      return null; // 返回null，调用方会使用默认值"未接单"
+    } catch (error) {
+      console.error('获取处理人姓名失败:', error);
+      return null;
+    }
+  }
+
+  /**
+   * 获取工单状态显示文本
+   * @param {string} status - 工单状态
+   * @returns {string} 状态显示文本
+   */
+  getWorkOrderStatus(status) {
+    switch (status) {
+      case 'pending':
+      case 'new':
+      case 'submitted':
+        return '待接单';
+      case 'processing':
+      case 'in_progress':
+      case 'handling':
+        return '处理中';
+      case 'completed':
+      case 'finished':
+      case 'done':
+        return '已完成';
+      default:
+        return '待接单'; // 默认状态
+    }
   }
 
   /**
@@ -414,6 +745,7 @@ class WechatService {
    */
   formatDate(date) {
     return date.toLocaleString('zh-CN', {
+      timeZone: 'Asia/Shanghai',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',

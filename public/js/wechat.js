@@ -237,7 +237,7 @@ const WechatUtils = {
             }
         };
 
-        return d.toLocaleString('zh-CN', options[format] || options.datetime);
+        const optionsWithTimezone = { ...options[format] || options.datetime, timeZone: 'Asia/Shanghai' }; return d.toLocaleString('zh-CN', optionsWithTimezone);
     },
 
     /**

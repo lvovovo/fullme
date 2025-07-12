@@ -33,17 +33,25 @@ class FinanceController {
   // 添加公司
   static async addCompany(req, res) {
     try {
-      const { name, registered_capital, balance } = req.body;
-      
+      const { name, legal_person, registered_capital, balance } = req.body;
+
       if (!name || !name.trim()) {
         return res.status(400).json({
           success: false,
           message: '公司名称不能为空'
         });
       }
-      
+
+      if (!legal_person || !legal_person.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: '法人代表不能为空'
+        });
+      }
+
       const companyData = {
         name: name.trim(),
+        legal_person: legal_person.trim(),
         registered_capital: parseFloat(registered_capital) || 0,
         balance: parseFloat(balance) || 0
       };
@@ -87,16 +95,23 @@ class FinanceController {
       // 解析CSV表头
       const headers = lines[0].split(',').map(h => h.trim().replace(/["']/g, ''));
       const expectedHeaders = [
-        'name', 'registered_capital', 'balance', 
+        'name', 'legal_person', 'registered_capital', 'balance',
         'shareholder1_name', 'shareholder1_share', 'shareholder1_paid',
         'shareholder2_name', 'shareholder2_share', 'shareholder2_paid'
       ];
-      
+
       // 检查必填字段
       if (!headers.includes('name')) {
         return res.status(400).json({
           success: false,
           message: 'CSV文件必须包含 name（公司名称）字段'
+        });
+      }
+
+      if (!headers.includes('legal_person')) {
+        return res.status(400).json({
+          success: false,
+          message: 'CSV文件必须包含 legal_person（法人代表）字段'
         });
       }
       
@@ -124,6 +139,9 @@ class FinanceController {
               case 'name':
                 companyData.name = value.trim();
                 break;
+              case 'legal_person':
+                companyData.legal_person = value.trim();
+                break;
               case 'registered_capital':
                 companyData.registered_capital = value ? parseFloat(value) : 0;
                 break;
@@ -143,7 +161,15 @@ class FinanceController {
                 break;
               case 'shareholder1_share':
                 if (shareholders.length > 0 && shareholders[0].index === 1) {
-                  shareholders[0].share = value ? parseFloat(value) : 0;
+                  // 处理百分号并验证数据合理性
+                  let shareValue = value ? value.toString().replace('%', '').trim() : '0';
+                  let parsedShare = parseFloat(shareValue);
+                  // 如果数值过大，可能是错误数据，限制在合理范围内
+                  if (parsedShare > 100) {
+                    console.warn(`股东1持股比例异常: ${parsedShare}%，已调整为100%`);
+                    parsedShare = 100;
+                  }
+                  shareholders[0].share = parsedShare;
                 }
                 break;
               case 'shareholder1_paid':
@@ -164,7 +190,15 @@ class FinanceController {
                 break;
               case 'shareholder2_share':
                 if (shareholders.length > 1 && shareholders[1].index === 2) {
-                  shareholders[1].share = value ? parseFloat(value) : 0;
+                  // 处理百分号并验证数据合理性
+                  let shareValue = value ? value.toString().replace('%', '').trim() : '0';
+                  let parsedShare = parseFloat(shareValue);
+                  // 如果数值过大，可能是错误数据，限制在合理范围内
+                  if (parsedShare > 100) {
+                    console.warn(`股东2持股比例异常: ${parsedShare}%，已调整为100%`);
+                    parsedShare = 100;
+                  }
+                  shareholders[1].share = parsedShare;
                 }
                 break;
               case 'shareholder2_paid':
@@ -187,20 +221,24 @@ class FinanceController {
           if (companyData.balance === undefined) companyData.balance = 0;
           
           // 创建公司
-          const companyResult = await Company.create(companyData);
-          
+          const companyId = await Company.create(companyData);
+
           // 创建股东信息
-          if (companyResult.success && shareholders.length > 0) {
-            const companyId = companyResult.id;
-            
+          if (companyId && shareholders.length > 0) {
+
             for (const shareholder of shareholders) {
-              if (shareholder.name) {
-                await Shareholder.create({
-                  company_id: companyId,
-                  name: shareholder.name,
-                  share_percentage: shareholder.share,
-                  paid_amount: shareholder.paid
-                });
+              if (shareholder.name && shareholder.share > 0) {
+                try {
+                  await Shareholder.create({
+                    company_id: companyId,
+                    name: shareholder.name,
+                    percentage: shareholder.share,
+                    paid_capital: shareholder.paid
+                  });
+                } catch (shareholderError) {
+                  console.warn(`创建股东失败 (${shareholder.name}):`, shareholderError.message);
+                  // 继续处理其他股东，不中断整个导入过程
+                }
               }
             }
           }
@@ -237,17 +275,25 @@ class FinanceController {
   static async updateCompany(req, res) {
     try {
       const { id } = req.params;
-      const { name, registered_capital, balance } = req.body;
-      
+      const { name, legal_person, registered_capital, balance } = req.body;
+
       if (!name || !name.trim()) {
         return res.status(400).json({
           success: false,
           message: '公司名称不能为空'
         });
       }
-      
+
+      if (!legal_person || !legal_person.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: '法人代表不能为空'
+        });
+      }
+
       const companyData = {
         name: name.trim(),
+        legal_person: legal_person.trim(),
         registered_capital: parseFloat(registered_capital) || 0,
         balance: parseFloat(balance) || 0
       };
@@ -726,6 +772,73 @@ class FinanceController {
       });
     }
   }
+
+  // 批量删除公司
+  static async batchDeleteCompanies(req, res) {
+    try {
+      const { companyIds } = req.body;
+
+      if (!companyIds || !Array.isArray(companyIds) || companyIds.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: '请提供要删除的公司ID列表'
+        });
+      }
+
+      // 验证所有ID都是数字
+      const validIds = companyIds.filter(id => !isNaN(parseInt(id)));
+      if (validIds.length !== companyIds.length) {
+        return res.status(400).json({
+          success: false,
+          message: '提供的公司ID格式不正确'
+        });
+      }
+
+      let deletedCount = 0;
+      const errors = [];
+
+      // 逐个删除公司（包括相关的股东信息）
+      for (const companyId of validIds) {
+        try {
+          // 先删除股东信息
+          await Shareholder.deleteByCompanyId(companyId);
+
+          // 再删除公司
+          const result = await Company.delete(companyId);
+          if (result) {
+            deletedCount++;
+          }
+        } catch (error) {
+          console.error(`删除公司 ${companyId} 失败:`, error);
+          errors.push(`公司ID ${companyId} 删除失败`);
+        }
+      }
+
+      if (deletedCount > 0) {
+        res.json({
+          success: true,
+          message: `成功删除 ${deletedCount} 个公司${errors.length > 0 ? `，${errors.length} 个失败` : ''}`,
+          data: {
+            deletedCount,
+            failedCount: errors.length,
+            errors
+          }
+        });
+      } else {
+        res.status(400).json({
+          success: false,
+          message: '没有公司被删除',
+          data: { errors }
+        });
+      }
+    } catch (error) {
+      console.error('批量删除公司失败:', error);
+      res.status(500).json({
+        success: false,
+        message: error.message || '批量删除公司失败'
+      });
+    }
+  }
 }
 
-module.exports = FinanceController; 
+module.exports = FinanceController;

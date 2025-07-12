@@ -36,6 +36,7 @@ router.post('/api/companies/batch-import', upload.single('csvFile'), FinanceCont
 router.get('/api/companies/:id', FinanceController.getCompanyById);
 router.put('/api/companies/:id', FinanceController.updateCompany);
 router.delete('/api/companies/:id', FinanceController.deleteCompany);
+router.post('/companies/batch-delete', FinanceController.batchDeleteCompanies);
 
 // 搜索公司 API
 router.get('/api/companies-search', FinanceController.searchCompanies);

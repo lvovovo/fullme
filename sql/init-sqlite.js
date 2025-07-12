@@ -82,6 +82,22 @@ db.serialize(() => {
     )
   `);
 
+  // 创建二维码表
+  db.run(`
+    CREATE TABLE IF NOT EXISTS qr_codes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      qr_code TEXT UNIQUE NOT NULL,
+      room_id INTEGER NOT NULL,
+      store_id INTEGER NOT NULL,
+      status TEXT DEFAULT 'active',
+      expires_at DATETIME,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+      FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE
+    )
+  `);
+
   // 创建公司表 (财务模块)
   db.run(`
     CREATE TABLE IF NOT EXISTS companies (
@@ -136,6 +152,11 @@ db.serialize(() => {
   db.run(`CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status)`);
   db.run(`CREATE INDEX IF NOT EXISTS idx_feedback_store ON feedback(store_id)`);
   db.run(`CREATE INDEX IF NOT EXISTS idx_feedback_created_at ON feedback(created_at)`);
+
+  // 二维码表索引
+  db.run(`CREATE INDEX IF NOT EXISTS idx_qr_codes_room ON qr_codes(room_id)`);
+  db.run(`CREATE INDEX IF NOT EXISTS idx_qr_codes_status ON qr_codes(status)`);
+  db.run(`CREATE INDEX IF NOT EXISTS idx_qr_codes_store ON qr_codes(store_id)`);
   
   // 财务模块索引
   db.run(`CREATE INDEX IF NOT EXISTS idx_companies_name ON companies(name)`);

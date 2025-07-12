@@ -1,0 +1,15 @@
+开发者ID(AppID)
+wx87977770524c8d03
+APPSECRET:70d73693489452131628943278c02fa8
+URL：https://fumi-service-2025.loca.lt/wechat
+Token：zhhyzs582
+EncodingAESKey：C0IvbOaNK22lshQ1vOpxXnbeJZdCP00W1KEjDc4ziog
+明文模式
+
+112.124.48.149
+
+
+
+
+
+openid：opN8Q5wPFuAQeuqaPfykeMxhiGCo

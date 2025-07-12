@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.7.2/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        .rule-card {
+            transition: all 0.3s ease;
+        }
+        .rule-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .keyword-badge {
+            margin: 2px;
+        }
+        .priority-badge {
+            font-size: 0.8em;
+        }
+        .test-section {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .reply-preview {
+            background: #e3f2fd;
+            border-left: 4px solid #2196f3;
+            padding: 10px;
+            margin-top: 10px;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- 侧边栏 -->
+            <nav class="col-md-3 col-lg-2 d-md-block bg-light sidebar">
+                <div class="position-sticky pt-3">
+                    <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
+                        <span>微信管理</span>
+                    </h6>
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a class="nav-link active" href="#text-rules">
+                                <i class="bi bi-chat-text"></i> 文本回复规则
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="#event-replies">
+                                <i class="bi bi-calendar-event"></i> 事件回复
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="#default-reply">
+                                <i class="bi bi-chat-square-dots"></i> 默认回复
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="#test-section">
+                                <i class="bi bi-bug"></i> 测试工具
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+
+            <!-- 主内容区 -->
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                    <h1 class="h2"><i class="bi bi-wechat text-success"></i> <%= title %></h1>
+                    <div class="btn-toolbar mb-2 mb-md-0">
+                        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addRuleModal">
+                            <i class="bi bi-plus-circle"></i> 添加规则
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 测试工具 -->
+                <section id="test-section" class="test-section">
+                    <h4><i class="bi bi-bug"></i> 关键词测试工具</h4>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="testText" class="form-label">测试文本</label>
+                                <input type="text" class="form-control" id="testText" placeholder="输入要测试的文本...">
+                            </div>
+                            <button type="button" class="btn btn-info" onclick="testKeyword()">
+                                <i class="bi bi-search"></i> 测试匹配
+                            </button>
+                        </div>
+                        <div class="col-md-6">
+                            <div id="testResult" class="mt-3"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 文本回复规则 -->
+                <section id="text-rules">
+                    <h4><i class="bi bi-chat-text"></i> 文本回复规则</h4>
+                    <div class="row" id="rulesContainer">
+                        <% config.textRules.forEach((rule, index) => { %>
+                        <div class="col-md-6 col-lg-4 mb-3">
+                            <div class="card rule-card">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <h6 class="mb-0"><%= rule.name %></h6>
+                                    <span class="badge bg-secondary priority-badge">优先级 <%= rule.priority %></span>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-2">
+                                        <small class="text-muted">关键词:</small><br>
+                                        <% rule.keywords.forEach(keyword => { %>
+                                        <span class="badge bg-primary keyword-badge"><%= keyword %></span>
+                                        <% }); %>
+                                    </div>
+                                    <div class="mb-2">
+                                        <small class="text-muted">匹配方式:</small>
+                                        <span class="badge bg-info"><%= rule.matchType === 'exact' ? '完全匹配' : '包含匹配' %></span>
+                                    </div>
+                                    <div class="mb-2">
+                                        <small class="text-muted">回复内容:</small>
+                                        <div class="reply-preview"><%= rule.reply.substring(0, 100) %><%= rule.reply.length > 100 ? '...' : '' %></div>
+                                    </div>
+                                </div>
+                                <div class="card-footer">
+                                    <button class="btn btn-sm btn-outline-primary" onclick="editRule(<%= index %>)">
+                                        <i class="bi bi-pencil"></i> 编辑
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteRule(<%= index %>)">
+                                        <i class="bi bi-trash"></i> 删除
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <% }); %>
+                    </div>
+                </section>
+
+                <!-- 事件回复 -->
+                <section id="event-replies" class="mt-5">
+                    <h4><i class="bi bi-calendar-event"></i> 事件回复设置</h4>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6><i class="bi bi-person-plus"></i> 关注回复</h6>
+                                </div>
+                                <div class="card-body">
+                                    <textarea class="form-control" id="subscribeReply" rows="6"><%= config.eventReplies.subscribe %></textarea>
+                                    <button class="btn btn-primary btn-sm mt-2" onclick="updateEventReply('subscribe')">保存</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6><i class="bi bi-person-dash"></i> 取消关注回复</h6>
+                                </div>
+                                <div class="card-body">
+                                    <textarea class="form-control" id="unsubscribeReply" rows="6"><%= config.eventReplies.unsubscribe %></textarea>
+                                    <button class="btn btn-primary btn-sm mt-2" onclick="updateEventReply('unsubscribe')">保存</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6><i class="bi bi-chat-square"></i> 默认事件回复</h6>
+                                </div>
+                                <div class="card-body">
+                                    <textarea class="form-control" id="defaultEventReply" rows="6"><%= config.eventReplies.default %></textarea>
+                                    <button class="btn btn-primary btn-sm mt-2" onclick="updateEventReply('default')">保存</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 默认回复 -->
+                <section id="default-reply" class="mt-5">
+                    <h4><i class="bi bi-chat-square-dots"></i> 默认回复设置</h4>
+                    <div class="card">
+                        <div class="card-body">
+                            <textarea class="form-control" id="defaultReplyText" rows="6"><%= config.defaultReply %></textarea>
+                            <button class="btn btn-primary mt-2" onclick="updateDefaultReply()">
+                                <i class="bi bi-save"></i> 保存默认回复
+                            </button>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- 添加规则模态框 -->
+    <div class="modal fade" id="addRuleModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">添加自动回复规则</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addRuleForm">
+                        <div class="mb-3">
+                            <label for="ruleName" class="form-label">规则名称</label>
+                            <input type="text" class="form-control" id="ruleName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="ruleKeywords" class="form-label">关键词 (用逗号分隔)</label>
+                            <input type="text" class="form-control" id="ruleKeywords" placeholder="例如: 反馈,投诉,问题" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="ruleReply" class="form-label">回复内容</label>
+                            <textarea class="form-control" id="ruleReply" rows="6" required></textarea>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label for="rulePriority" class="form-label">优先级</label>
+                                <input type="number" class="form-control" id="rulePriority" value="10" min="1" max="100">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="ruleMatchType" class="form-label">匹配方式</label>
+                                <select class="form-control" id="ruleMatchType">
+                                    <option value="includes">包含匹配</option>
+                                    <option value="exact">完全匹配</option>
+                                </select>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="addRule()">添加规则</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑规则模态框 -->
+    <div class="modal fade" id="editRuleModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">编辑自动回复规则</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="editRuleForm">
+                        <input type="hidden" id="editRuleIndex">
+                        <div class="mb-3">
+                            <label for="editRuleName" class="form-label">规则名称</label>
+                            <input type="text" class="form-control" id="editRuleName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editRuleKeywords" class="form-label">关键词 (用逗号分隔)</label>
+                            <input type="text" class="form-control" id="editRuleKeywords" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editRuleReply" class="form-label">回复内容</label>
+                            <textarea class="form-control" id="editRuleReply" rows="6" required></textarea>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label for="editRulePriority" class="form-label">优先级</label>
+                                <input type="number" class="form-control" id="editRulePriority" min="1" max="100">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="editRuleMatchType" class="form-label">匹配方式</label>
+                                <select class="form-control" id="editRuleMatchType">
+                                    <option value="includes">包含匹配</option>
+                                    <option value="exact">完全匹配</option>
+                                </select>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="updateRule()">保存修改</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 配置数据
+        const config = <%- JSON.stringify(config) %>;
+        
+        // 显示消息
+        function showMessage(message, type = 'success') {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+            alertDiv.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            document.querySelector('main').insertBefore(alertDiv, document.querySelector('main').firstChild);
+            
+            setTimeout(() => {
+                alertDiv.remove();
+            }, 5000);
+        }
+
+        // 测试关键词
+        async function testKeyword() {
+            const text = document.getElementById('testText').value.trim();
+            if (!text) {
+                showMessage('请输入测试文本', 'warning');
+                return;
+            }
+
+            try {
+                const response = await fetch('/wechat-reply/api/test', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ text })
+                });
+
+                const result = await response.json();
+                const resultDiv = document.getElementById('testResult');
+
+                if (result.success) {
+                    if (result.matched) {
+                        resultDiv.innerHTML = `
+                            <div class="alert alert-success">
+                                <h6><i class="bi bi-check-circle"></i> 匹配成功！</h6>
+                                <p><strong>规则:</strong> ${result.rule.name}</p>
+                                <p><strong>触发关键词:</strong> ${result.matchedKeyword}</p>
+                                <p><strong>回复内容:</strong></p>
+                                <div class="reply-preview">${result.rule.reply}</div>
+                            </div>
+                        `;
+                    } else {
+                        resultDiv.innerHTML = `
+                            <div class="alert alert-info">
+                                <h6><i class="bi bi-info-circle"></i> 未匹配到规则</h6>
+                                <p>将使用默认回复:</p>
+                                <div class="reply-preview">${result.defaultReply}</div>
+                            </div>
+                        `;
+                    }
+                } else {
+                    showMessage(result.message, 'danger');
+                }
+            } catch (error) {
+                showMessage('测试失败: ' + error.message, 'danger');
+            }
+        }
+
+        // 添加规则
+        async function addRule() {
+            const formData = {
+                name: document.getElementById('ruleName').value.trim(),
+                keywords: document.getElementById('ruleKeywords').value.trim(),
+                reply: document.getElementById('ruleReply').value.trim(),
+                priority: parseInt(document.getElementById('rulePriority').value),
+                matchType: document.getElementById('ruleMatchType').value
+            };
+
+            if (!formData.name || !formData.keywords || !formData.reply) {
+                showMessage('请填写所有必填字段', 'warning');
+                return;
+            }
+
+            try {
+                const response = await fetch('/wechat-reply/api/rules', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(formData)
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    showMessage(result.message, 'success');
+                    bootstrap.Modal.getInstance(document.getElementById('addRuleModal')).hide();
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    showMessage(result.message, 'danger');
+                }
+            } catch (error) {
+                showMessage('添加失败: ' + error.message, 'danger');
+            }
+        }
+
+        // 编辑规则
+        function editRule(index) {
+            const rule = config.textRules[index];
+            document.getElementById('editRuleIndex').value = index;
+            document.getElementById('editRuleName').value = rule.name;
+            document.getElementById('editRuleKeywords').value = rule.keywords.join(', ');
+            document.getElementById('editRuleReply').value = rule.reply;
+            document.getElementById('editRulePriority').value = rule.priority;
+            document.getElementById('editRuleMatchType').value = rule.matchType;
+            
+            new bootstrap.Modal(document.getElementById('editRuleModal')).show();
+        }
+
+        // 更新规则
+        async function updateRule() {
+            const index = document.getElementById('editRuleIndex').value;
+            const formData = {
+                name: document.getElementById('editRuleName').value.trim(),
+                keywords: document.getElementById('editRuleKeywords').value.trim(),
+                reply: document.getElementById('editRuleReply').value.trim(),
+                priority: parseInt(document.getElementById('editRulePriority').value),
+                matchType: document.getElementById('editRuleMatchType').value
+            };
+
+            try {
+                const response = await fetch(`/wechat-reply/api/rules/${index}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(formData)
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    showMessage(result.message, 'success');
+                    bootstrap.Modal.getInstance(document.getElementById('editRuleModal')).hide();
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    showMessage(result.message, 'danger');
+                }
+            } catch (error) {
+                showMessage('更新失败: ' + error.message, 'danger');
+            }
+        }
+
+        // 删除规则
+        async function deleteRule(index) {
+            if (!confirm('确定要删除这个规则吗？')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/wechat-reply/api/rules/${index}`, {
+                    method: 'DELETE'
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    showMessage(result.message, 'success');
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    showMessage(result.message, 'danger');
+                }
+            } catch (error) {
+                showMessage('删除失败: ' + error.message, 'danger');
+            }
+        }
+
+        // 更新事件回复
+        async function updateEventReply(type) {
+            let value;
+            if (type === 'subscribe') {
+                value = document.getElementById('subscribeReply').value;
+            } else if (type === 'unsubscribe') {
+                value = document.getElementById('unsubscribeReply').value;
+            } else if (type === 'default') {
+                value = document.getElementById('defaultEventReply').value;
+            }
+
+            const data = {};
+            if (type === 'subscribe') data.subscribe = value;
+            if (type === 'unsubscribe') data.unsubscribe = value;
+            if (type === 'default') data.defaultEvent = value;
+
+            try {
+                const response = await fetch('/wechat-reply/api/event-replies', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    showMessage(result.message, 'success');
+                } else {
+                    showMessage(result.message, 'danger');
+                }
+            } catch (error) {
+                showMessage('更新失败: ' + error.message, 'danger');
+            }
+        }
+
+        // 更新默认回复
+        async function updateDefaultReply() {
+            const defaultReply = document.getElementById('defaultReplyText').value.trim();
+            
+            if (!defaultReply) {
+                showMessage('默认回复内容不能为空', 'warning');
+                return;
+            }
+
+            try {
+                const response = await fetch('/wechat-reply/api/default-reply', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ defaultReply })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    showMessage(result.message, 'success');
+                } else {
+                    showMessage(result.message, 'danger');
+                }
+            } catch (error) {
+                showMessage('更新失败: ' + error.message, 'danger');
+            }
+        }
+
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 平滑滚动到锚点
+            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    const target = document.querySelector(this.getAttribute('href'));
+                    if (target) {
+                        target.scrollIntoView({
+                            behavior: 'smooth'
+                        });
+                    }
+                });
+            });
+
+            // 测试文本框回车键触发测试
+            document.getElementById('testText').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    testKeyword();
+                }
+            });
+        });
+    </script>
+</body>
+</html>

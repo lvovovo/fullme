@@ -17,7 +17,7 @@
                 <div class="col-md-6">
                     <form method="GET" action="/finance/companies">
                         <div class="input-group">
-                            <input type="text" name="keyword" class="form-control" placeholder="搜索公司名称..." value="<%= filters.keyword %>">
+                            <input type="text" name="keyword" class="form-control" placeholder="搜索公司名称或法人代表..." value="<%= filters.keyword %>">
                             <button class="btn btn-outline-secondary" type="submit">
                                 <i class="bi bi-search"></i>
                                 搜索
@@ -33,6 +33,10 @@
                     <button type="button" class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#batchImportModal">
                         <i class="bi bi-upload"></i>
                         批量导入
+                    </button>
+                    <button type="button" class="btn btn-outline-danger" id="batchDeleteBtn" style="display: none;" onclick="batchDeleteCompanies()">
+                        <i class="bi bi-trash"></i>
+                        批量删除
                     </button>
                 </div>
             </div>
@@ -50,7 +54,11 @@
                         <table class="table table-bordered table-hover">
                             <thead class="table-light">
                                 <tr>
+                                    <th width="50">
+                                        <input type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+                                    </th>
                                     <th>公司名称</th>
+                                    <th>法人代表</th>
                                     <th>注册资本</th>
                                     <th>余额</th>
                                     <th>创建时间</th>
@@ -62,7 +70,11 @@
                                 <% if (companies && companies.length > 0) { %>
                                     <% companies.forEach(company => { %>
                                         <tr>
+                                            <td>
+                                                <input type="checkbox" class="company-checkbox" value="<%= company.id %>" onchange="toggleBatchDeleteBtn()">
+                                            </td>
                                             <td class="fw-bold"><%= company.name %></td>
+                                            <td><%= company.legal_person || '未设置' %></td>
                                             <td>¥<%= Number(company.registered_capital).toLocaleString() %></td>
                                             <td>
                                                 <span class="<%= company.balance >= 0 ? 'text-success' : 'text-danger' %>">
@@ -95,7 +107,7 @@
                                     <% }) %>
                                 <% } else { %>
                                     <tr>
-                                        <td colspan="6" class="text-center text-muted py-4">
+                                        <td colspan="8" class="text-center text-muted py-4">
                                             <i class="bi bi-building display-6 d-block mb-2"></i>
                                             暂无公司数据
                                         </td>
@@ -160,6 +172,10 @@
                         <input type="text" class="form-control" id="name" name="name" required>
                     </div>
                     <div class="mb-3">
+                        <label for="legal_person" class="form-label">法人代表 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="legal_person" name="legal_person" required>
+                    </div>
+                    <div class="mb-3">
                         <label for="registered_capital" class="form-label">注册资本 (元)</label>
                         <input type="number" class="form-control" id="registered_capital" name="registered_capital" step="0.01" min="0" value="0">
                     </div>
@@ -194,6 +210,10 @@
                     <div class="mb-3">
                         <label for="edit_name" class="form-label">公司名称 <span class="text-danger">*</span></label>
                         <input type="text" class="form-control" id="edit_name" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="edit_legal_person" class="form-label">法人代表 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="edit_legal_person" name="legal_person" required>
                     </div>
                     <div class="mb-3">
                         <label for="edit_registered_capital" class="form-label">注册资本 (元)</label>
@@ -231,7 +251,7 @@
                         <strong>导入说明：</strong>
                         <ul class="mb-0 mt-2">
                             <li>文件格式：CSV格式，UTF-8编码</li>
-                            <li>必填字段：公司名称(name)</li>
+                            <li>必填字段：公司名称(name)、法人代表(legal_person)</li>
                             <li>可选字段：注册资本(registered_capital)、余额(balance)、股东1姓名(shareholder1_name)、持股比例(shareholder1_share)、已实缴金额(shareholder1_paid)、股东2姓名(shareholder2_name)、持股比例(shareholder2_share)、已实缴金额(shareholder2_paid)</li>
                             <li>示例格式请下载模板参考</li>
                         </ul>
@@ -319,9 +339,10 @@
                 const company = result.data;
                 document.getElementById('edit_company_id').value = company.id;
                 document.getElementById('edit_name').value = company.name;
+                document.getElementById('edit_legal_person').value = company.legal_person || '';
                 document.getElementById('edit_registered_capital').value = company.registered_capital;
                 document.getElementById('edit_balance').value = company.balance;
-                
+
                 new bootstrap.Modal(document.getElementById('editCompanyModal')).show();
             } else {
                 Swal.fire({
@@ -513,7 +534,7 @@
     // 下载CSV模板
     function downloadTemplate() {
         // 创建CSV内容
-        const csvContent = 'name,registered_capital,balance,shareholder1_name,shareholder1_share,shareholder1_paid,shareholder2_name,shareholder2_share,shareholder2_paid\n富米科技有限公司,1000000.00,500000.00,张三,51,510000.00,李四,49,490000.00\n云帆信息技术有限公司,500000.00,200000.00,王五,60,300000.00,赵六,40,200000.00\n';
+        const csvContent = 'name,legal_person,registered_capital,balance,shareholder1_name,shareholder1_share,shareholder1_paid,shareholder2_name,shareholder2_share,shareholder2_paid\n富米科技有限公司,张伟,1000000.00,500000.00,张三,51,510000.00,李四,49,490000.00\n云帆信息技术有限公司,李明,500000.00,200000.00,王五,60,300000.00,赵六,40,200000.00\n';
         
         // 创建Blob对象
         const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -531,6 +552,98 @@
         }
     }
     
+    // 全选/取消全选
+    function toggleSelectAll() {
+        const selectAll = document.getElementById('selectAll');
+        const checkboxes = document.querySelectorAll('.company-checkbox');
+
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = selectAll.checked;
+        });
+
+        toggleBatchDeleteBtn();
+    }
+
+    // 切换批量删除按钮显示状态
+    function toggleBatchDeleteBtn() {
+        const checkboxes = document.querySelectorAll('.company-checkbox:checked');
+        const batchDeleteBtn = document.getElementById('batchDeleteBtn');
+
+        if (checkboxes.length > 0) {
+            batchDeleteBtn.style.display = 'inline-block';
+        } else {
+            batchDeleteBtn.style.display = 'none';
+        }
+
+        // 更新全选复选框状态
+        const allCheckboxes = document.querySelectorAll('.company-checkbox');
+        const selectAll = document.getElementById('selectAll');
+        selectAll.checked = allCheckboxes.length > 0 && checkboxes.length === allCheckboxes.length;
+    }
+
+    // 批量删除公司
+    async function batchDeleteCompanies() {
+        const checkboxes = document.querySelectorAll('.company-checkbox:checked');
+        const companyIds = Array.from(checkboxes).map(cb => cb.value);
+
+        if (companyIds.length === 0) {
+            Swal.fire({
+                icon: 'warning',
+                title: '请选择要删除的公司',
+                text: '请至少选择一个公司进行删除操作'
+            });
+            return;
+        }
+
+        const result = await Swal.fire({
+            title: '确认批量删除',
+            text: `您确定要删除选中的 ${companyIds.length} 个公司吗？此操作不可撤销！`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: '确定删除',
+            cancelButtonText: '取消'
+        });
+
+        if (result.isConfirmed) {
+            try {
+                const response = await fetch('/finance/companies/batch-delete', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ companyIds })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: '删除成功',
+                        text: `成功删除 ${companyIds.length} 个公司`
+                    }).then(() => {
+                        window.location.reload();
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: '删除失败',
+                        text: data.message
+                    });
+                }
+            } catch (error) {
+                console.error('批量删除失败:', error);
+                Swal.fire({
+                    icon: 'error',
+                    title: '系统错误',
+                    text: '删除过程中发生错误，请重试'
+                });
+            }
+        }
+    }
+
     // 时间转换
     document.addEventListener('DOMContentLoaded', function() {
         const timeElements = document.querySelectorAll('[data-utc-time]');

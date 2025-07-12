@@ -3,6 +3,7 @@ require('dotenv').config();
 
 const express = require('express');
 const session = require('express-session');
+const FileStore = require('session-file-store')(session);
 const path = require('path');
 const multer = require('multer');
 
@@ -19,6 +20,9 @@ const guestServiceRouter = require('./routes/guest-service');
 const financeRouter = require('./routes/finance');
 const publicRouter = require('./routes/public');
 const wechatRouter = require('./routes/wechat');
+const wechatReplyRouter = require('./routes/wechat-reply');
+const adminRouter = require('./routes/admin');
+const wechatUsersRouter = require('./routes/wechat-users');
 
 // 创建Express应用
 const app = express();
@@ -36,15 +40,22 @@ app.use('/wechat', express.raw({ type: 'text/xml' }));
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Session配置
+// Session配置 - 使用文件存储
 app.use(session({
+  store: new FileStore({
+    path: './sessions',
+    ttl: 86400, // 24小时
+    reapInterval: 3600 // 1小时清理一次过期session
+  }),
   secret: SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
+  rolling: true, // 每次请求都重新设置过期时间
   cookie: {
-    secure: false, // 本地开发设为false，生产环境HTTPS时设为true
+    secure: false, // HTTP环境设为false
     httpOnly: true,
-    maxAge: 24 * 60 * 60 * 1000 // 24小时
+    maxAge: 24 * 60 * 60 * 1000, // 24小时
+    sameSite: 'lax' // 防止CSRF攻击
   }
 }));
 
@@ -75,6 +86,9 @@ app.use('/guest-service', guestServiceRouter);
 app.use('/finance', financeRouter);
 app.use('/public', publicRouter);
 app.use('/wechat', wechatRouter);
+app.use('/wechat-reply', wechatReplyRouter);
+app.use('/admin', adminRouter);
+app.use('/', wechatUsersRouter);
 
 // 404 错误处理
 app.use((req, res, next) => {

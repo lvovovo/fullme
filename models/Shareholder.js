@@ -256,7 +256,7 @@ class Shareholder {
   static async batchCreate(shareholdersData) {
     try {
       const results = [];
-      
+
       for (const shareholderData of shareholdersData) {
         try {
           const id = await this.create(shareholderData);
@@ -265,10 +265,22 @@ class Shareholder {
           results.push({ success: false, error: error.message, data: shareholderData });
         }
       }
-      
+
       return results;
     } catch (error) {
       console.error('批量创建股东失败:', error);
+      throw error;
+    }
+  }
+
+  // 根据公司ID删除所有股东
+  static async deleteByCompanyId(companyId) {
+    try {
+      const sql = 'DELETE FROM shareholders WHERE company_id = ?';
+      const result = await db.query(sql, [companyId]);
+      return result.affectedRows;
+    } catch (error) {
+      console.error('根据公司ID删除股东失败:', error);
       throw error;
     }
   }
