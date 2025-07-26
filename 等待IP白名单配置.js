@@ -22,4 +22,4 @@ console.log('- ✅ 您的微信收到工单通知');
 console.log('\n💡 提示:');
 console.log('- 配置完成后，用户扫码提交反馈时会自动发送微信通知');
 console.log('- 通知会发送给所有配置的管理员OpenID');
-console.log('- 当前配置的管理员: opN8Q5wPFuAQeuqaPfykeMxhiGCo, opN8Q5_BzQt-7Muy-jtsUjpd-JS');
+console.log('- 当前配置的管理员: opN8Q5wPFuAQeuqaPfykeMxhiGCo, opN8Q5_BzQt-7Muy-jtsUjpd-JSc');

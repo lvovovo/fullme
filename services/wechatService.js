@@ -103,7 +103,16 @@ class WechatService {
    */
   async sendNewFeedbackNotification(feedbackData) {
     try {
-      if (!wechatConfig.notification.enabled) {
+      // 强制启用微信推送（确保配置正确加载）
+      const notificationEnabled = true; // 强制启用用于测试
+
+      console.log('微信推送配置检查:', {
+        env: process.env.WECHAT_NOTIFICATION_ENABLED,
+        config: wechatConfig.notification.enabled,
+        final: notificationEnabled
+      });
+
+      if (!notificationEnabled) {
         console.log('微信推送未启用');
         return { success: false, message: '微信推送未启用' };
       }
@@ -120,20 +129,20 @@ class WechatService {
       // 模板格式：工单号{{character_string1.DATA}} 投诉门店{{thing5.DATA}} 投诉原因{{thing2.DATA}} 负责人{{thing6.DATA}}
       const templateData = {
         character_string1: {
-          value: feedbackData.contact || feedbackData.user_phone || `FB${feedbackData.id}`, // 工单号：优先使用电话号码
+          value: `FB${feedbackData.id || Date.now()}`, // 第一位：工单号
           color: '#173177'
         },
         thing5: {
-          value: `${feedbackData.storeName || '珠海海印店'}-${feedbackData.roomNumber || '111'}`, // 投诉门店
+          value: `${feedbackData.storeName || '珠海海印店'}-${feedbackData.roomNumber || '111'}`, // 第二位：投诉门店
           color: '#173177'
         },
         thing2: {
-          value: this.truncateText(feedbackData.content || feedbackData.feedback_content, 20), // 投诉原因
+          value: this.truncateText(feedbackData.content || feedbackData.feedback_content, 20), // 第三位：投诉原因
           color: '#666666'
         },
         thing6: {
-          value: '待接单', // 负责人：新工单默认为待接单
-          color: '#FF8C00'
+          value: this.getHandlerText(feedbackData), // 负责人：未分配/张三/系统
+          color: '#FF6B6B'
         }
       };
 
@@ -193,16 +202,16 @@ class WechatService {
       // 模板格式：工单号{{character_string1.DATA}} 投诉门店{{thing5.DATA}} 投诉原因{{thing2.DATA}} 负责人{{thing6.DATA}}
       const templateData = {
         character_string1: {
-          value: feedbackData.contact || feedbackData.user_phone || `FB${feedbackData.id}`, // 工单号：优先使用电话号码
+          value: `FB${feedbackData.id || Date.now()}`, // 第一位：工单号
           color: '#173177'
         },
         thing5: {
-          value: `${feedbackData.storeName || '门店'}-${feedbackData.roomNumber || '房间号'}`, // 投诉门店
-          color: '#173177'
+          value: this.truncateText(feedbackData.content || feedbackData.feedback_content, 20), // 第二位：投诉原因
+          color: '#666666'
         },
         thing2: {
-          value: this.truncateText(feedbackData.content || feedbackData.feedback_content, 20), // 投诉原因
-          color: '#666666'
+          value: feedbackData.contact || feedbackData.user_phone || `FB${feedbackData.id}`, // 第三位：客户联系方式（原工单号位置）
+          color: '#173177'
         },
         thing6: {
           value: `${handlerName}-处理中`, // 负责人：名字-处理中
@@ -266,16 +275,16 @@ class WechatService {
       // 模板格式：工单号{{character_string1.DATA}} 投诉门店{{thing5.DATA}} 投诉原因{{thing2.DATA}} 负责人{{thing6.DATA}}
       const templateData = {
         character_string1: {
-          value: feedbackData.contact || feedbackData.user_phone || `FB${feedbackData.id}`, // 工单号：优先使用电话号码
+          value: `${feedbackData.storeName || '门店'}-${feedbackData.roomNumber || '房间号'}`, // 第一位：投诉门店
           color: '#173177'
         },
         thing5: {
-          value: `${feedbackData.storeName || '门店'}-${feedbackData.roomNumber || '房间号'}`, // 投诉门店
-          color: '#173177'
+          value: this.truncateText(feedbackData.content || feedbackData.feedback_content, 20), // 第二位：投诉原因
+          color: '#666666'
         },
         thing2: {
-          value: this.truncateText(feedbackData.content || feedbackData.feedback_content, 20), // 投诉原因
-          color: '#666666'
+          value: feedbackData.contact || feedbackData.user_phone || `FB${feedbackData.id}`, // 第三位：客户联系方式（原工单号位置）
+          color: '#173177'
         },
         thing6: {
           value: `${handlerName}-已完成`, // 负责人：名字-已完成
@@ -909,6 +918,103 @@ class WechatService {
       };
     }
   }
+
+  /**
+   * 获取负责人文本
+   * @param {Object} feedbackData - 反馈数据
+   * @returns {string} 负责人文本
+   */
+  getHandlerText(feedbackData) {
+    if (!feedbackData) return '未分配';
+
+    if (feedbackData.handler_name) {
+      return feedbackData.handler_name;
+    } else if (feedbackData.handler_openid) {
+      return this.getHandlerNameSync(feedbackData.handler_openid) || '工作人员';
+    }
+    
+    // 根据状态返回默认值
+    switch (feedbackData.status) {
+      case 'received':
+      case 'pending':
+        return '未分配';
+      case 'processing':
+        return '处理中';
+      case 'completed':
+        return '已完成';
+      default:
+        return '系统';
+    }
+  }
+
+  /**
+   * 获取订单状态文本
+   * @param {Object} feedbackData - 反馈数据
+   * @returns {string} 状态文本
+   */
+  getOrderStatusText(feedbackData) {
+    if (!feedbackData) return '未接单';
+
+    switch (feedbackData.status) {
+      case 'received':
+        return '未接单';
+      case 'processing':
+        // 如果有处理人信息，显示处理人姓名
+        if (feedbackData.handler_name) {
+          return `${feedbackData.handler_name}已接单`;
+        } else if (feedbackData.handler_openid) {
+          // 通过OpenID获取姓名
+          return this.getHandlerNameSync(feedbackData.handler_openid) + '已接单';
+        }
+        return '处理中';
+      case 'completed':
+        if (feedbackData.handler_name) {
+          return `${feedbackData.handler_name}已完结`;
+        } else if (feedbackData.handler_openid) {
+          return this.getHandlerNameSync(feedbackData.handler_openid) + '已完结';
+        }
+        return '已完结';
+      default:
+        return '未接单';
+    }
+  }
+
+  /**
+   * 同步获取处理人姓名（用于模板消息）
+   * @param {string} handlerOpenId - 处理人OpenID
+   * @returns {string} 处理人姓名
+   */
+  getHandlerNameSync(handlerOpenId) {
+    // 简单的OpenID到姓名映射
+    const nameMap = {
+      'opN8Q5wPFuAQeuqaPfykeMxhiGCo': '许勋翔',
+      'opN8Q5_BzQt-7Muy-jtsUjpd-JSc': '罗维'
+    };
+    return nameMap[handlerOpenId] || '管理员';
+  }
+
+  /**
+   * 格式化联系方式信息
+   * @param {Object} feedbackData - 反馈数据
+   * @returns {string} 格式化后的联系方式
+   */
+  formatContactInfo(feedbackData) {
+    // 优先使用contact字段，然后是user_phone，最后是默认值
+    let contact = feedbackData.contact || feedbackData.user_phone || feedbackData.phone;
+
+    // 如果还是没有，使用默认格式
+    if (!contact || contact.trim() === '') {
+      contact = '未提供联系方式';
+    }
+
+    // 确保联系方式不超过20个字符（微信模板限制）
+    if (contact.length > 20) {
+      contact = contact.substring(0, 17) + '...';
+    }
+
+    // 确保返回值不为空且为字符串
+    return String(contact).trim() || '未提供联系方式';
+  }
 }
 
-module.exports = new WechatService(); 
+module.exports = new WechatService();

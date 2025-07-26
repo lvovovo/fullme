@@ -155,7 +155,7 @@ if (!controllerContent.includes('getNameByOpenId')) {
   static getNameByOpenId(openid) {
     const nameMap = {
       'opN8Q5wPFuAQeuqaPfykeMxhiGCo': '许勋翔',
-      'opN8Q5_BzQt-7Muy-jtsUjpd-JS': '罗维'
+      'opN8Q5_BzQt-7Muy-jtsUjpd-JSc': '罗维'
     };
     return nameMap[openid] || '未知用户';
   }`;

@@ -391,9 +391,14 @@ class WechatPermission {
   static async findById(id) {
     try {
       const sql = `
-        SELECT wp.*, s.name as store_name, s.address as store_address
+        SELECT wp.*,
+               CASE
+                 WHEN wp.store_id = 0 THEN '所有酒店'
+                 ELSE s.name
+               END as store_name,
+               s.address as store_address
         FROM wechat_permissions wp
-        INNER JOIN stores s ON wp.store_id = s.id
+        LEFT JOIN stores s ON wp.store_id = s.id AND wp.store_id != 0
         WHERE wp.id = ?
       `;
       const results = await query(sql, [id]);
@@ -550,9 +555,14 @@ class WechatPermission {
   static async findByOpenidAndStore(openid, storeId) {
     try {
       const sql = `
-        SELECT wp.*, s.name as store_name, s.address as store_address
+        SELECT wp.*,
+               CASE
+                 WHEN wp.store_id = 0 THEN '所有酒店'
+                 ELSE s.name
+               END as store_name,
+               s.address as store_address
         FROM wechat_permissions wp
-        INNER JOIN stores s ON wp.store_id = s.id
+        LEFT JOIN stores s ON wp.store_id = s.id AND wp.store_id != 0
         WHERE wp.openid = ? AND wp.store_id = ?
         ORDER BY wp.applied_at DESC
         LIMIT 1

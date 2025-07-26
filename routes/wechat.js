@@ -72,13 +72,36 @@ router.get('/feedback-detail/:id', wechatController.feedbackDetail);
 // **THIS IS THE CRITICAL MISSING ROUTE**
 router.post('/feedback-detail/:id/update-status', wechatController.updateFeedbackStatus);
 
+// 微信权限管理页面（简化路径）
+router.get('/permissions', async (req, res) => {
+  try {
+    const pending = await wechatPermissionService.getPendingApplications();
+    res.render('wechat/admin-permissions', { 
+      pending, 
+      title: '微信权限管理',
+      user: req.session.user,
+      isAuthenticated: true
+    });
+  } catch (error) {
+    console.error('微信权限页面渲染失败:', error);
+    res.status(500).render('error', { 
+      title: '错误',
+      message: '微信权限管理页面加载失败',
+      error: error
+    });
+  }
+});
+
 // 一个简单的管理员页面示例，用于审批
 router.get('/admin/permissions', async (req, res) => {
   try {
     const pending = await wechatPermissionService.getPendingApplications();
     res.render('wechat/admin-permissions', { pending, title: '权限审批' });
   } catch (error) {
-    res.status(500).render('error', { error });
+    res.status(500).render('error', { 
+      title: '错误',
+      error 
+    });
   }
 });
 
@@ -90,10 +113,17 @@ router.post('/admin/permissions/process', async (req, res) => {
         if(result.success) {
             res.redirect('/wechat/admin/permissions');
         } else {
-            res.status(400).render('error', { message: result.message, error: {} });
+            res.status(400).render('error', { 
+              title: '错误',
+              message: result.message, 
+              error: {} 
+            });
         }
   } catch (error) {
-        res.status(500).render('error', { error });
+        res.status(500).render('error', { 
+          title: '错误',
+          error 
+        });
     }
 });
 

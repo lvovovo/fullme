@@ -323,10 +323,16 @@ class AdminController {
     try {
       const { storeId, storeName, openid, realName } = req.body;
 
-      console.log('直接添加管理员:', { storeId, storeName, openid, realName });
+      console.log('直接添加管理员请求数据:', { storeId, storeName, openid, realName });
 
       // 验证输入
       if (!storeId || !storeName || !openid || !realName) {
+        console.log('缺少必要参数:', {
+          storeId: !!storeId,
+          storeName: !!storeName,
+          openid: !!openid,
+          realName: !!realName
+        });
         return res.json({
           success: false,
           message: '缺少必要参数'
@@ -351,20 +357,32 @@ class AdminController {
         });
       }
 
-      // 创建管理员权限记录
-      const permissionId = await WechatPermission.create({
-        openid: openid,
-        avatar_url: null,
-        gender: null,
-        city: null,
-        province: null,
-        country: null,
-        store_id: parseInt(storeId),
-        real_name: realName,
-        phone: '未提供', // phone字段是NOT NULL，提供默认值
-        reason: '管理员直接添加',
-        status: 'approved'
-      });
+      // 创建管理员权限记录 - 使用更简单的数据库插入方式
+      console.log('准备插入权限记录...');
+      
+      const { query } = require('../config/database');
+      const insertSql = `
+        INSERT INTO wechat_permissions (
+          openid, real_name, store_id, phone, reason, status, 
+          applied_at, approved_at, approved_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `;
+      
+      const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+      
+      const result = await query(insertSql, [
+        openid,
+        realName,
+        parseInt(storeId),
+        '未提供',
+        '管理员直接添加',
+        'approved',
+        now,
+        now,
+        'admin'
+      ]);
+
+      const permissionId = result.insertId || result.lastInsertRowid || 'unknown';
 
       console.log('✅ 管理员添加成功:', {
         id: permissionId,

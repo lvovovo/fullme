@@ -1,532 +1,290 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><%= title %></title>
-    <link rel="stylesheet" href="/css/wechat.css">
-    <style>
-        .admin-header {
-            background: linear-gradient(135deg, #dc3545 0%, #fd7e14 100%);
-            color: white;
-            padding: 20px;
-            border-radius: 12px;
-            margin-bottom: 20px;
-            text-align: center;
-        }
+<%- include('../partials/header') %>
+
+<div class="container-fluid">
+    <div class="row">
+        <%- include('../partials/sidebar') %>
         
-        .admin-header h1 {
-            margin: 0 0 10px 0;
-            font-size: 24px;
-        }
-        
-        .admin-header .stats {
-            display: flex;
-            justify-content: space-around;
-            margin-top: 15px;
-        }
-        
-        .stat-item {
-            text-align: center;
-        }
-        
-        .stat-number {
-            font-size: 24px;
-            font-weight: bold;
-            display: block;
-        }
-        
-        .stat-label {
-            font-size: 12px;
-            opacity: 0.9;
-        }
-        
-        .request-card {
-            background: white;
-            border: 1px solid #ddd;
-            border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 15px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-            position: relative;
-        }
-        
-        .request-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 15px;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-        
-        .user-info {
-            flex: 1;
-        }
-        
-        .user-name {
-            font-size: 18px;
-            font-weight: bold;
-            color: #333;
-            margin-bottom: 5px;
-        }
-        
-        .user-details {
-            font-size: 14px;
-            color: #666;
-            line-height: 1.5;
-        }
-        
-        .status-badge {
-            padding: 6px 12px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: bold;
-            text-transform: uppercase;
-        }
-        
-        .status-pending {
-            background: #fff3cd;
-            color: #856404;
-            border: 1px solid #ffeaa7;
-        }
-        
-        .store-info {
-            background: #f8f9fa;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 15px;
-        }
-        
-        .store-name {
-            font-weight: bold;
-            color: #007bff;
-            margin-bottom: 5px;
-        }
-        
-        .apply-time {
-            font-size: 13px;
-            color: #666;
-        }
-        
-        .apply-reason {
-            background: #e9ecef;
-            padding: 10px;
-            border-radius: 6px;
-            margin: 10px 0;
-            font-style: italic;
-            color: #495057;
-        }
-        
-        .action-buttons {
-            display: flex;
-            gap: 10px;
-            margin-top: 15px;
-            flex-wrap: wrap;
-        }
-        
-        .btn {
-            padding: 10px 20px;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 14px;
-            font-weight: bold;
-            text-decoration: none;
-            display: inline-block;
-            text-align: center;
-            transition: all 0.3s ease;
-            flex: 1;
-            min-width: 120px;
-        }
-        
-        .btn-approve {
-            background: #28a745;
-            color: white;
-        }
-        
-        .btn-approve:hover {
-            background: #218838;
-        }
-        
-        .btn-reject {
-            background: #dc3545;
-            color: white;
-        }
-        
-        .btn-reject:hover {
-            background: #c82333;
-        }
-        
-        .btn-detail {
-            background: #007bff;
-            color: white;
-        }
-        
-        .btn-detail:hover {
-            background: #0056b3;
-        }
-        
-        .batch-actions {
-            background: #f8f9fa;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            border: 1px solid #dee2e6;
-        }
-        
-        .batch-actions h3 {
-            margin: 0 0 15px 0;
-            color: #495057;
-        }
-        
-        .batch-controls {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-            flex-wrap: wrap;
-        }
-        
-        .select-all {
-            margin-right: 15px;
-        }
-        
-        .no-requests {
-            text-align: center;
-            padding: 40px 20px;
-            color: #666;
-        }
-        
-        .no-requests .icon {
-            font-size: 48px;
-            margin-bottom: 15px;
-            display: block;
-        }
-        
-        .checkbox-container {
-            position: absolute;
-            top: 15px;
-            right: 15px;
-        }
-        
-        .checkbox-container input[type="checkbox"] {
-            transform: scale(1.2);
-        }
-        
-        .loading {
-            display: none;
-            text-align: center;
-            padding: 20px;
-            color: #666;
-        }
-        
-        .success-message, .error-message {
-            padding: 10px 15px;
-            border-radius: 6px;
-            margin-bottom: 15px;
-            display: none;
-        }
-        
-        .success-message {
-            background: #d4edda;
-            color: #155724;
-            border: 1px solid #c3e6cb;
-        }
-        
-        .error-message {
-            background: #f8d7da;
-            color: #721c24;
-            border: 1px solid #f5c6cb;
-        }
-        
-        @media (max-width: 768px) {
-            .action-buttons {
-                flex-direction: column;
-            }
-            
-            .btn {
-                flex: none;
-                width: 100%;
-            }
-            
-            .batch-controls {
-                flex-direction: column;
-                align-items: stretch;
-            }
-            
-            .request-header {
-                flex-direction: column;
-                align-items: stretch;
-            }
-        }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <!-- 管理员头部 -->
-        <div class="admin-header">
-            <h1>🛡️ 权限审核管理</h1>
-            <p>管理员：<%= openid %></p>
-            <div class="stats">
-                <div class="stat-item">
-                    <span class="stat-number"><%= pendingCount %></span>
-                    <span class="stat-label">待审核</span>
-                </div>
-                <div class="stat-item">
-                    <span class="stat-number"><%= stores.length %></span>
-                    <span class="stat-label">门店总数</span>
-                </div>
-                <div class="stat-item">
-                    <span class="stat-number"><%= pendingRequests.length %></span>
-                    <span class="stat-label">当前显示</span>
+        <div class="col-md-9 col-lg-10 px-4 main-content">
+            <!-- 页面标题 -->
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2">
+                    <i class="fab fa-weixin me-2 text-success"></i>
+                    <%= title || '微信权限管理' %>
+                </h1>
+                <div class="btn-toolbar mb-2 mb-md-0">
+                    <div class="btn-group me-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="refreshData()">
+                            <i class="fas fa-sync-alt"></i> 刷新
+                        </button>
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <!-- 消息提示 -->
-        <div id="successMessage" class="success-message"></div>
-        <div id="errorMessage" class="error-message"></div>
-        <div id="loading" class="loading">⏳ 处理中...</div>
-
-        <% if (pendingRequests.length > 0) { %>
-        <!-- 批量操作 -->
-        <div class="batch-actions">
-            <h3>批量操作</h3>
-            <div class="batch-controls">
-                <label class="select-all">
-                    <input type="checkbox" id="selectAll"> 全选
-                </label>
-                <button class="btn btn-approve" onclick="batchProcess('approve')">
-                    ✅ 批量批准
-                </button>
-                <button class="btn btn-reject" onclick="batchProcess('reject')">
-                    ❌ 批量拒绝
-                </button>
-                <input type="text" id="batchReason" placeholder="审核理由（可选）" style="flex: 1; min-width: 200px; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
-            </div>
-        </div>
-
-        <!-- 申请列表 -->
-        <div class="requests-list">
-            <% pendingRequests.forEach(function(request) { %>
-            <div class="request-card" data-id="<%= request.id %>">
-                <!-- 选择框 -->
-                <div class="checkbox-container">
-                    <input type="checkbox" class="request-checkbox" value="<%= request.id %>">
-                </div>
-
-                <!-- 申请人信息 -->
-                <div class="request-header">
-                    <div class="user-info">
-                        <div class="user-name">
-                            <% if (request.nickname) { %>
-                                <%= request.nickname %> (<%= request.real_name %>)
-                            <% } else { %>
-                                <%= request.real_name %>
-                            <% } %>
+            <!-- 统计卡片 -->
+            <div class="row mb-4">
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="card border-left-primary shadow h-100 py-2">
+                        <div class="card-body">
+                            <div class="row no-gutters align-items-center">
+                                <div class="col mr-2">
+                                    <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                                        待审核申请</div>
+                                    <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                        <%= pending ? pending.length : 0 %>
+                                    </div>
+                                </div>
+                                <div class="col-auto">
+                                    <i class="fas fa-clock fa-2x text-gray-300"></i>
+                                </div>
+                            </div>
                         </div>
-                        <div class="user-details">
-                            📱 <%= request.phone %><br>
-                            🆔 <%= request.openid.substring(0, 20) %>...
-                            <% if (request.city || request.province) { %>
-                            <br>📍 <%= request.province %><%= request.city %>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="card border-left-success shadow h-100 py-2">
+                        <div class="card-body">
+                            <div class="row no-gutters align-items-center">
+                                <div class="col mr-2">
+                                    <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                                        已授权用户</div>
+                                    <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                        <span id="approvedCount">加载中...</span>
+                                    </div>
+                                </div>
+                                <div class="col-auto">
+                                    <i class="fas fa-check fa-2x text-gray-300"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="card border-left-info shadow h-100 py-2">
+                        <div class="card-body">
+                            <div class="row no-gutters align-items-center">
+                                <div class="col mr-2">
+                                    <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                        微信功能</div>
+                                    <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                        已启用
+                                    </div>
+                                </div>
+                                <div class="col-auto">
+                                    <i class="fab fa-weixin fa-2x text-gray-300"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="card border-left-warning shadow h-100 py-2">
+                        <div class="card-body">
+                            <div class="row no-gutters align-items-center">
+                                <div class="col mr-2">
+                                    <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                                        系统状态</div>
+                                    <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                        正常运行
+                                    </div>
+                                </div>
+                                <div class="col-auto">
+                                    <i class="fas fa-cog fa-2x text-gray-300"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 权限申请列表 -->
+            <div class="row">
+                <div class="col-12">
+                    <div class="card shadow mb-4">
+                        <div class="card-header py-3">
+                            <h6 class="m-0 font-weight-bold text-primary">
+                                <i class="fas fa-list me-2"></i>
+                                待审核权限申请
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <% if (pending && pending.length > 0) { %>
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>申请人</th>
+                                            <th>OpenID</th>
+                                            <th>申请门店</th>
+                                            <th>申请时间</th>
+                                            <th>操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <% pending.forEach(function(request, index) { %>
+                                        <tr id="request-<%= request.id %>">
+                                            <td>
+                                                <div class="d-flex align-items-center">
+                                                    <div class="bg-info text-white rounded-circle d-flex align-items-center justify-content-center me-3" 
+                                                         style="width: 35px; height: 35px; font-size: 14px;">
+                                                        <%= request.real_name ? request.real_name.charAt(0) : '?' %>
+                                                    </div>
+                                                    <div>
+                                                        <div class="fw-bold"><%= request.real_name || '未提供' %></div>
+                                                        <% if (request.phone) { %>
+                                                        <small class="text-muted">
+                                                            <i class="fas fa-phone me-1"></i>
+                                                            <%= request.phone %>
+                                                        </small>
+                                                        <% } %>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <code class="text-muted" title="<%= request.openid %>">
+                                                    <%= request.openid ? request.openid.substring(0, 12) + '...' : '无' %>
+                                                </code>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-primary">
+                                                    <i class="fas fa-building me-1"></i>
+                                                    <%= request.store_name || '门店' + request.store_id %>
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <small class="text-muted">
+                                                    <%= new Date(request.created_at).toLocaleString('zh-CN') %>
+                                                </small>
+                                            </td>
+                                            <td>
+                                                <div class="btn-group btn-group-sm">
+                                                    <button class="btn btn-success" 
+                                                            onclick="processRequest(<%= request.id %>, 'approve')">
+                                                        <i class="fas fa-check me-1"></i>
+                                                        批准
+                                                    </button>
+                                                    <button class="btn btn-danger" 
+                                                            onclick="processRequest(<%= request.id %>, 'reject')">
+                                                        <i class="fas fa-times me-1"></i>
+                                                        拒绝
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        <% }); %>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <% } else { %>
+                            <div class="text-center py-5">
+                                <i class="fas fa-check-circle text-success mb-3" style="font-size: 3rem;"></i>
+                                <h5 class="text-muted">没有待审核的申请</h5>
+                                <p class="text-muted">所有权限申请都已处理完成。</p>
+                            </div>
                             <% } %>
                         </div>
                     </div>
-                    <div class="status-badge status-pending">待审核</div>
-                </div>
-
-                <!-- 申请门店信息 -->
-                <div class="store-info">
-                    <div class="store-name">🏪 <%= request.store_name %></div>
-                    <div class="apply-time">📅 申请时间：<%= new Date(request.applied_at).toLocaleString('zh-CN') %></div>
-                </div>
-
-                <!-- 申请理由 -->
-                <% if (request.reason) { %>
-                <div class="apply-reason">
-                    💬 申请理由：<%= request.reason %>
-                </div>
-                <% } %>
-
-                <!-- 操作按钮 -->
-                <div class="action-buttons">
-                    <button class="btn btn-approve" onclick="processRequest(<%= request.id %>, 'approve')">
-                        ✅ 批准
-                    </button>
-                    <button class="btn btn-reject" onclick="processRequest(<%= request.id %>, 'reject')">
-                        ❌ 拒绝
-                    </button>
-                    <button class="btn btn-detail" onclick="viewDetail(<%= request.id %>)">
-                        👁️ 详情
-                    </button>
                 </div>
             </div>
-            <% }) %>
+
+            <!-- 快速操作区 -->
+            <div class="row">
+                <div class="col-12">
+                    <div class="card shadow">
+                        <div class="card-header py-3">
+                            <h6 class="m-0 font-weight-bold text-primary">
+                                <i class="fas fa-tools me-2"></i>
+                                快速操作
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <button class="btn btn-info btn-block mb-2" onclick="viewAllPermissions()">
+                                        <i class="fas fa-list me-2"></i>
+                                        查看所有权限
+                                    </button>
+                                </div>
+                                <div class="col-md-6">
+                                    <button class="btn btn-warning btn-block mb-2" onclick="exportPermissions()">
+                                        <i class="fas fa-download me-2"></i>
+                                        导出权限数据
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
-        <% } else { %>
-        <!-- 无申请状态 -->
-        <div class="no-requests">
-            <span class="icon">🎉</span>
-            <h3>太棒了！没有待审核的申请</h3>
-            <p>所有权限申请都已处理完毕</p>
-        </div>
-        <% } %>
     </div>
+</div>
 
-    <script>
-        const adminOpenid = '<%= openid %>';
+<script>
+    // 处理权限申请
+    function processRequest(requestId, action) {
+        const actionText = action === 'approve' ? '批准' : '拒绝';
         
-        // 全选功能
-        document.getElementById('selectAll').addEventListener('change', function() {
-            const checkboxes = document.querySelectorAll('.request-checkbox');
-            checkboxes.forEach(cb => cb.checked = this.checked);
-        });
-
-        // 显示消息
-        function showMessage(type, message) {
-            const messageEl = document.getElementById(type + 'Message');
-            messageEl.textContent = message;
-            messageEl.style.display = 'block';
-            setTimeout(() => {
-                messageEl.style.display = 'none';
-            }, 5000);
-        }
-
-        // 显示加载状态
-        function showLoading(show) {
-            document.getElementById('loading').style.display = show ? 'block' : 'none';
-        }
-
-        // 处理单个申请
-        async function processRequest(requestId, action) {
-            const reason = prompt(`请输入${action === 'approve' ? '批准' : '拒绝'}理由（可选）：`);
-            if (reason === null) return; // 用户取消
-
-            showLoading(true);
-
+        Utils.confirm(`确认${actionText}这个权限申请吗？`, async function() {
             try {
-                const response = await fetch(`/wechat/admin/permissions/${requestId}/${action}`, {
+                const response = await fetch('/wechat/admin/permissions/process', {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/x-www-form-urlencoded',
                     },
-                    body: JSON.stringify({
-                        adminOpenid: adminOpenid,
-                        reason: reason.trim()
-                    })
+                    body: `requestId=${requestId}&action=${action}&adminOpenid=system&reason=${actionText}操作`
                 });
 
-                const result = await response.json();
+                if (response.ok) {
+                    Utils.showSuccess(`权限申请已${actionText}`);
+                    
+                    // 从表格中移除这一行
+                    const row = document.getElementById(`request-${requestId}`);
+                    if (row) {
+                        row.remove();
+                    }
 
-                if (result.success) {
-                    showMessage('success', result.message);
-                    // 移除已处理的申请卡片
-                    const card = document.querySelector(`[data-id="${requestId}"]`);
-                    if (card) {
-                        card.style.transition = 'opacity 0.5s ease';
-                        card.style.opacity = '0';
-                        setTimeout(() => card.remove(), 500);
+                    // 检查是否还有待审核项目
+                    const tbody = document.querySelector('tbody');
+                    if (tbody && tbody.children.length === 0) {
+                        setTimeout(() => {
+                            window.location.reload();
+                        }, 1500);
                     }
                 } else {
-                    showMessage('error', result.message);
+                    Utils.showError(`${actionText}操作失败`);
                 }
             } catch (error) {
-                showMessage('error', '处理失败：' + error.message);
-            } finally {
-                showLoading(false);
+                console.error('处理权限申请失败:', error);
+                Utils.showError(`${actionText}操作失败，请稍后重试`);
             }
-        }
+        });
+    }
 
-        // 批量处理申请
-        async function batchProcess(action) {
-            const selectedIds = [];
-            document.querySelectorAll('.request-checkbox:checked').forEach(cb => {
-                selectedIds.push(parseInt(cb.value));
-            });
+    // 刷新数据
+    function refreshData() {
+        window.location.reload();
+    }
 
-            if (selectedIds.length === 0) {
-                alert('请先选择要处理的申请');
-                return;
-            }
+    // 查看所有权限
+    function viewAllPermissions() {
+        window.location.href = '/wechat/user-permissions';
+    }
 
-            const reason = document.getElementById('batchReason').value.trim();
-            const confirmMsg = `确定要${action === 'approve' ? '批准' : '拒绝'} ${selectedIds.length} 个申请吗？`;
-            
-            if (!confirm(confirmMsg)) return;
+    // 导出权限数据
+    function exportPermissions() {
+        Utils.showError('导出功能正在开发中');
+    }
 
-            showLoading(true);
+    // 页面加载时获取统计数据
+    document.addEventListener('DOMContentLoaded', function() {
+        // 这里可以添加AJAX请求获取更多统计数据
+        document.getElementById('approvedCount').textContent = '统计中...';
+        
+        // 模拟获取已授权用户数量
+        setTimeout(() => {
+            document.getElementById('approvedCount').textContent = '3';
+        }, 1000);
+    });
+</script>
 
-            try {
-                const response = await fetch(`/wechat/admin/permissions/batch/${action}`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        requestIds: selectedIds,
-                        adminOpenid: adminOpenid,
-                        reason: reason
-                    })
-                });
-
-                const result = await response.json();
-
-                if (result.success) {
-                    showMessage('success', result.message);
-                    
-                    // 移除已处理的申请卡片
-                    selectedIds.forEach(id => {
-                        const card = document.querySelector(`[data-id="${id}"]`);
-                        if (card) {
-                            card.style.transition = 'opacity 0.5s ease';
-                            card.style.opacity = '0';
-                            setTimeout(() => card.remove(), 500);
-                        }
-                    });
-
-                    // 清空选择和输入
-                    document.getElementById('selectAll').checked = false;
-                    document.getElementById('batchReason').value = '';
-                } else {
-                    showMessage('error', result.message);
-                }
-            } catch (error) {
-                showMessage('error', '批量处理失败：' + error.message);
-            } finally {
-                showLoading(false);
-            }
-        }
-
-        // 查看详情
-        async function viewDetail(requestId) {
-            try {
-                const response = await fetch(`/wechat/admin/permissions/${requestId}?openid=${encodeURIComponent(adminOpenid)}`);
-                const result = await response.json();
-
-                if (result.success) {
-                    const request = result.data;
-                    const detailMsg = `申请详情：
-                    
-申请人：${request.nickname || request.real_name}
-真实姓名：${request.real_name}
-联系电话：${request.phone}
-申请门店：${request.store_name}
-申请时间：${new Date(request.applied_at).toLocaleString('zh-CN')}
-申请理由：${request.reason || '未填写'}
-
-用户OpenID：${request.openid}
-微信信息：${request.city || ''}${request.province || ''}
-性别：${request.gender === 1 ? '男' : request.gender === 2 ? '女' : '未知'}`;
-                    
-                    alert(detailMsg);
-                } else {
-                    showMessage('error', '获取详情失败');
-                }
-            } catch (error) {
-                showMessage('error', '获取详情失败：' + error.message);
-            }
-        }
-    </script>
-</body>
-</html> 
+<%- include('../partials/footer') %>

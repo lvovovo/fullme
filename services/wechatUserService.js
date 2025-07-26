@@ -208,7 +208,7 @@ class WechatUserService {
   static getDefaultReceivers() {
     return [
       'opN8Q5wPFuAQeuqaPfykeMxhiGCo', // 许勋翔
-      'opN8Q5_BzQt-7Muy-jtsUjpd-JS'   // 罗维
+      'opN8Q5_BzQt-7Muy-jtsUjpd-JSc'   // 罗维
     ];
   }
   
@@ -227,7 +227,7 @@ class WechatUserService {
       // 兼容旧系统的硬编码映射
       const nameMap = {
         'opN8Q5wPFuAQeuqaPfykeMxhiGCo': '许勋翔',
-        'opN8Q5_BzQt-7Muy-jtsUjpd-JS': '罗维'
+        'opN8Q5_BzQt-7Muy-jtsUjpd-JSc': '罗维'
       };
       
       return nameMap[openid] || '未知用户';
@@ -257,7 +257,7 @@ class WechatUserService {
           notification_types: ['feedback', 'status_change', 'system']
         },
         {
-          openid: 'opN8Q5_BzQt-7Muy-jtsUjpd-JS',
+          openid: 'opN8Q5_BzQt-7Muy-jtsUjpd-JSc',
           real_name: '罗维',
           phone: '13800138002',
           role: 'admin',

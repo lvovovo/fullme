@@ -301,7 +301,7 @@ const simpleFeedbackDetailMethod = `
       const statusText = feedbackData.status || '未知状态';
       
       // 简化的权限检查
-      const isHandler = openid === 'opN8Q5wPFuAQeuqaPfykeMxhiGCo' || openid === 'opN8Q5_BzQt-7Muy-jtsUjpd-JS';
+      const isHandler = openid === 'opN8Q5wPFuAQeuqaPfykeMxhiGCo' || openid === 'opN8Q5_BzQt-7Muy-jtsUjpd-JSc';
       const canTakeOrder = feedbackData.status === '待接单' && isHandler;
       const canComplete = feedbackData.status && feedbackData.status.includes('处理中') && isHandler;
 

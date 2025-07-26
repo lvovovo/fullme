@@ -80,7 +80,7 @@ async function initWechatUserTables() {
         CURRENT_TIMESTAMP
       ),
       (
-        'opN8Q5_BzQt-7Muy-jtsUjpd-JS', 
+        'opN8Q5_BzQt-7Muy-jtsUjpd-JSc', 
         '罗维', 
         '13800138002', 
         'admin', 

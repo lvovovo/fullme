@@ -158,7 +158,7 @@ WECHAT_TEMPLATE_PROGRESS_UPDATE=wBArlOcFWkvvdgYJVZworyFy4tylnLEyKfOBKjjNS1Q
 WECHAT_TEMPLATE_COMPLETION=wBArlOcFWkvvdgYJVZworyFy4tylnLEyKfOBKjjNS1Q
 
 # 微信管理员配置（可配置多个OpenID，用逗号分隔）
-WECHAT_ADMIN_OPENIDS=opN8Q5wPFuAQeuqaPfykeMxhiGCo,opN8Q5_BzQt-7Muy-jtsUjpd-JS
+WECHAT_ADMIN_OPENIDS=opN8Q5wPFuAQeuqaPfykeMxhiGCo,opN8Q5_BzQt-7Muy-jtsUjpd-JSc
 EOF
 
 echo '📁 创建必要目录...'

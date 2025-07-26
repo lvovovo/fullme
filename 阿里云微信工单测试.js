@@ -8,7 +8,7 @@ async function testWechatOnAliyun() {
     appId: 'wx87977770524c8d03',
     appSecret: '70d73693489452131628943278c02fa8',
     templateId: 'wBArlOcFWkvvdgYJVZworyFy4tylnLEyKfOBKjjNS1Q',
-    adminOpenIds: ['opN8Q5wPFuAQeuqaPfykeMxhiGCo', 'opN8Q5_BzQt-7Muy-jtsUjpd-JS'],
+    adminOpenIds: ['opN8Q5wPFuAQeuqaPfykeMxhiGCo', 'opN8Q5_BzQt-7Muy-jtsUjpd-JSc'],
     serverUrl: 'http://8.138.197.23:3000'
   };
   

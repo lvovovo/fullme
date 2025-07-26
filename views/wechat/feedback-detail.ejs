@@ -275,10 +275,10 @@
             </div>
             <div class="info-item">
                 <span class="info-label">联系方式：</span>
-                    <span class="info-value"><%= feedback.contact || feedback.user_phone || '172727' %></span>
+                    <span class="info-value"><%= feedback.contact || feedback.user_phone || '未提供' %></span>
             </div>
             <div class="info-item">
-                <span class="info-label">提交时间：</span>
+                <span class="info-label">反馈时间：</span>
                     <span class="info-value"><%= new Date(feedback.created_at).toLocaleString('zh-CN', {
                         year: 'numeric',
                         month: '2-digit',
@@ -289,21 +289,23 @@
                     }) %></span>
             </div>
             <div class="info-item">
-                <span class="info-label">工单号：</span>
-                <span class="info-value">
-                    <%= workOrderNumber || feedback.contact || feedback.user_phone || feedback.id %>
-                </span>
-            </div>
-            <div class="info-item">
-                <span class="info-label">负责人：</span>
+                <span class="info-label">订单状态：</span>
                 <span class="info-value">
                         <%
                         let statusClass = 'status-badge';
-                        if (feedback.status === 'received') statusClass += ' status-received';
-                        else if (feedback.status === 'processing') statusClass += ' status-processing';
-                        else if (feedback.status === 'completed') statusClass += ' status-completed';
+                        let statusText = '未接单';
+                        if (feedback.status === 'received') {
+                            statusClass += ' status-received';
+                            statusText = '未接单';
+                        } else if (feedback.status === 'processing') {
+                            statusClass += ' status-processing';
+                            statusText = (responsiblePersonStatus || '处理中');
+                        } else if (feedback.status === 'completed') {
+                            statusClass += ' status-completed';
+                            statusText = (responsiblePersonStatus || '已完结');
+                        }
                         %>
-                        <span class="<%= statusClass %>"><%= responsiblePersonStatus || '待接单' %></span>
+                        <span class="<%= statusClass %>"><%= statusText %></span>
                 </span>
                 </div>
             </div>

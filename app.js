@@ -6,6 +6,17 @@ const session = require('express-session');
 const FileStore = require('session-file-store')(session);
 const path = require('path');
 const multer = require('multer');
+const methodOverride = require('method-override');
+
+// 数据库连接检测和备用方案
+let databaseModule;
+try {
+  databaseModule = require('./config/database');
+  console.log('使用标准数据库配置');
+} catch (error) {
+  console.error('标准数据库配置失败，使用内存数据库:', error.message);
+  databaseModule = require('./config/database-memory');
+}
 
 // 环境变量配置
 const PORT = process.env.PORT || 3000;
@@ -34,6 +45,7 @@ app.set('view engine', 'ejs');
 // 中间件配置
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(methodOverride('_method'));
 
 // 微信消息需要原始XML处理
 app.use('/wechat', express.raw({ type: 'text/xml' }));

@@ -308,27 +308,25 @@ class WechatController {
   static getNameByOpenId(openid) {
     const nameMapping = {
       'opN8Q5wPFuAQeuqaPfykeMxhiGCo': '许勋翔',
-      'opN8Q5_BzQt-7Muy-jtsUjpd-JS': '罗维'
+      'opN8Q5_BzQt-7Muy-jtsUjpd-JSc': '罗维'
     };
     return nameMapping[openid] || '未知用户';
   }
 
   /**
-   * 格式化工单状态显示
+   * 格式化订单状态显示
    */
   static formatWorkOrderStatus(feedback, openid) {
-    const userName = this.getNameByOpenId(openid);
-
     if (feedback.status === 'received') {
-      return '待接单';
+      return '未接单';
     } else if (feedback.status === 'processing') {
-      const handlerName = this.getNameByOpenId(feedback.handler_openid) || feedback.handler_name || '未知';
-      return `${handlerName}-处理中`;
+      const handlerName = this.getNameByOpenId(feedback.handler_openid) || feedback.handler_name || '管理员';
+      return `${handlerName}已接单`;
     } else if (feedback.status === 'completed') {
-      const handlerName = this.getNameByOpenId(feedback.handler_openid) || feedback.handler_name || '未知';
-      return `${handlerName}-已完成`;
+      const handlerName = this.getNameByOpenId(feedback.handler_openid) || feedback.handler_name || '管理员';
+      return `已完结`;
     }
-    return feedback.status;
+    return '未接单';
   }
 
   /**
@@ -411,7 +409,7 @@ class WechatController {
       const workOrderNumber = feedbackData.contact || feedbackData.user_phone || feedbackData.id;
 
       // 目标OpenID列表
-      const targetOpenIds = ['opN8Q5wPFuAQeuqaPfykeMxhiGCo', 'opN8Q5_BzQt-7Muy-jtsUjpd-JS'];
+      const targetOpenIds = ['opN8Q5wPFuAQeuqaPfykeMxhiGCo', 'opN8Q5_BzQt-7Muy-jtsUjpd-JSc'];
 
       // 获取access_token
       const tokenResponse = await axios.get('https://api.weixin.qq.com/cgi-bin/token', {
@@ -432,26 +430,26 @@ class WechatController {
       // 构建状态文本
       let statusText = '';
       if (action === 'take') {
-        statusText = `${operatorName}-处理中`;
+        statusText = `${operatorName}已接单`;
       } else if (action === 'complete') {
-        statusText = `${operatorName}-已完成`;
+        statusText = `已完结`;
       }
 
       // 发送给每个目标用户
       for (const touser of targetOpenIds) {
         // 🔥 使用统一的工单通知模板格式
-        // 模板格式：工单号{{character_string1.DATA}} 投诉门店{{thing5.DATA}} 投诉原因{{thing2.DATA}} 负责人{{thing6.DATA}}
+        // 模板格式：联系方式{{character_string1.DATA}} 投诉门店{{thing5.DATA}} 投诉原因{{thing2.DATA}} 订单状态{{thing6.DATA}}
         const templateData = {
           touser: touser,
           template_id: templateId,
           url: `http://8.138.197.23:3000/wechat/feedback-detail/${feedbackData.id}?openid=${touser}`,
           data: {
             character_string1: {
-              value: workOrderNumber, // 工单号：优先使用电话号码
+              value: workOrderNumber, // 联系方式：客户电话号码
               color: '#173177'
             },
             thing5: {
-              value: `${feedbackData.storeName || '门店'}-${feedbackData.roomNumber || '房间'}`, // 投诉门店
+              value: `${feedbackData.storeName || feedbackData.store_name || '门店'}-${feedbackData.roomNumber || feedbackData.room_number || '房间'}`, // 投诉门店
               color: '#173177'
             },
             thing2: {
@@ -459,7 +457,7 @@ class WechatController {
               color: '#666666'
             },
             thing6: {
-              value: statusText, // 负责人：名字-状态
+              value: statusText, // 订单状态：未接单/张三已接单/已完结
               color: action === 'complete' ? '#00AA00' : '#FF8C00'
             }
           }

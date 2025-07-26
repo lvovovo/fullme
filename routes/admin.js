@@ -59,4 +59,5 @@ router.put('/managers/:id', adminController.updateManager);
  */
 router.delete('/managers/:id', adminController.deleteManager);
 
-module.exports = router; 
+
+module.exports = router;
