@@ -1,0 +1,488 @@
+<%- include('../partials/header') %>
+
+<div class="container-fluid">
+    <div class="row">
+        <%- include('../partials/sidebar') %>
+        
+        <div class="col-md-9 col-lg-10 px-4 main-content">
+            <!-- 页面标题 -->
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2">
+                    <i class="fas fa-bed me-2"></i>
+                    房态图 - 富米酒店管理系统
+                </h1>
+                <div class="btn-toolbar mb-2 mb-md-0">
+                    <div class="btn-group me-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="refreshRoomStatus()">
+                            <i class="fas fa-sync-alt"></i> 刷新数据
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 房态图说明 -->
+            <div class="card mb-4">
+                <div class="card-header bg-info text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-info-circle me-2"></i>
+                        实时房间状态监控
+                    </h5>
+                    <small>自动刷新显示各酒店房间实时状态</small>
+                </div>
+                
+                <div class="card-body">
+                    <!-- 状态图例 -->
+                    <div class="row mb-3">
+                        <div class="col-12">
+                            <h6 class="mb-2">房间状态图例：</h6>
+                            <div class="d-flex flex-wrap gap-3">
+                                <div class="d-flex align-items-center">
+                                    <div class="room-legend room-预抵 me-2"></div>
+                                    <span>预抵</span>
+                                </div>
+                                <div class="d-flex align-items-center">
+                                    <div class="room-legend room-在住 me-2"></div>
+                                    <span>在住</span>
+                                </div>
+                                <div class="d-flex align-items-center">
+                                    <div class="room-legend room-预离 me-2"></div>
+                                    <span>预离</span>
+                                </div>
+                                <div class="d-flex align-items-center">
+                                    <div class="room-legend room-维修 me-2"></div>
+                                    <span>维修</span>
+                                </div>
+                                <div class="d-flex align-items-center">
+                                    <div class="room-legend room-自留 me-2"></div>
+                                    <span>自留</span>
+                                </div>
+                                <div class="d-flex align-items-center">
+                                    <div class="room-legend room-可售 me-2"></div>
+                                    <span>可售</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 自动刷新提示 -->
+                    <div class="alert alert-light">
+                        <i class="fas fa-clock me-2"></i>
+                        数据每5分钟自动刷新一次 | 最后更新时间: <span id="lastUpdateTime">加载中...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 加载状态 -->
+            <div id="roomStatusLoading" class="text-center py-4">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">🔄 正在加载房态数据...</p>
+            </div>
+
+            <!-- 错误状态 -->
+            <div id="roomStatusError" class="alert alert-danger" style="display: none;"></div>
+
+            <!-- 房态图内容区域 -->
+            <div id="roomStatusContent" style="display: none;">
+                <!-- 酒店房态网格 -->
+                <div id="hotelsGrid" class="row"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 房态图样式 -->
+<style>
+    /* 房间状态颜色 */
+    .room-legend {
+        width: 20px;
+        height: 20px;
+        border-radius: 4px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .room-cell {
+        aspect-ratio: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.75rem;
+        font-weight: 700;
+        border-radius: 8px;
+        color: white;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+        cursor: pointer;
+        transition: all 0.3s ease;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        margin: 2px;
+        min-height: 40px;
+        position: relative;
+    }
+
+    .room-cell:hover {
+        transform: scale(1.15);
+        z-index: 10;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+        border-color: rgba(255, 255, 255, 0.5);
+    }
+
+    /* 房间状态背景色 */
+    .room-预抵 { background: #ffa726; }
+    .room-在住 { background: #42a5f5; }
+    .room-预离 { background: #66bb6a; }
+    .room-维修 { background: #ef5350; }
+    .room-自留 { background: #ab47bc; }
+    .room-可售 { background: #26c6da; }
+
+    /* 酒店卡片样式 */
+    .hotel-card {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        border-radius: 20px;
+        padding: 24px;
+        transition: all 0.4s ease;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+        margin-bottom: 24px;
+    }
+
+    .hotel-card:hover {
+        transform: translateY(-6px);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+        border-color: rgba(255, 255, 255, 0.5);
+    }
+
+    .hotel-name {
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: #2c3e50;
+        margin-bottom: 20px;
+        text-align: center;
+        border-bottom: 2px solid rgba(0, 212, 170, 0.2);
+        padding-bottom: 12px;
+        letter-spacing: -0.01em;
+    }
+
+    /* 房间统计区域 */
+    .room-stats-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin-bottom: 20px;
+    }
+
+    .stat-item {
+        text-align: center;
+        padding: 16px 12px;
+        background: rgba(255, 255, 255, 0.8);
+        border-radius: 12px;
+        border: 1px solid rgba(0, 212, 170, 0.1);
+        transition: all 0.3s ease;
+    }
+
+    .stat-item:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(0, 212, 170, 0.1);
+    }
+
+    .stat-label {
+        font-size: 0.85rem;
+        color: #7f8c8d;
+        margin-bottom: 6px;
+        font-weight: 500;
+    }
+
+    .stat-value {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: #2c3e50;
+    }
+
+    .stat-value.highlight {
+        color: #e74c3c;
+        font-weight: 800;
+    }
+
+    /* 房间状态统计 */
+    .room-status-summary {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 8px;
+        margin-bottom: 20px;
+        padding: 16px;
+        background: rgba(255, 255, 255, 0.7);
+        border-radius: 16px;
+        border: 1px solid rgba(0, 212, 170, 0.1);
+    }
+
+    .status-item {
+        text-align: center;
+        padding: 8px 4px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.5);
+        transition: all 0.3s ease;
+    }
+
+    .status-item:hover {
+        transform: scale(1.05);
+        background: rgba(255, 255, 255, 0.8);
+    }
+
+    .status-count {
+        font-size: 1.3rem;
+        font-weight: 800;
+        margin-bottom: 4px;
+    }
+
+    .status-label {
+        font-size: 0.75rem;
+        color: #7f8c8d;
+        font-weight: 600;
+    }
+
+    /* 房间状态颜色 */
+    .status-预抵 { color: #ffa726; }
+    .status-在住 { color: #42a5f5; }
+    .status-预离 { color: #66bb6a; }
+    .status-维修 { color: #ef5350; }
+    .status-自留 { color: #ab47bc; }
+    .status-可售 { color: #26c6da; }
+
+    /* 房间网格显示 */
+    .rooms-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+        gap: 6px;
+        max-height: 220px;
+        overflow-y: auto;
+        padding: 8px;
+        background: rgba(255, 255, 255, 0.3);
+        border-radius: 12px;
+    }
+
+    .rooms-grid::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .rooms-grid::-webkit-scrollbar-track {
+        background: rgba(255, 255, 255, 0.3);
+        border-radius: 3px;
+    }
+
+    .rooms-grid::-webkit-scrollbar-thumb {
+        background: rgba(0, 212, 170, 0.5);
+        border-radius: 3px;
+    }
+
+    /* 响应式设计 */
+    @media (max-width: 768px) {
+        .room-stats-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+        
+        .room-status-summary {
+            grid-template-columns: repeat(3, 1fr);
+        }
+        
+        .rooms-grid {
+            grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+            max-height: 180px;
+        }
+    }
+</style>
+
+<script>
+// 页面加载完成后初始化
+document.addEventListener('DOMContentLoaded', function() {
+    initializeRoomStatus();
+    
+    // 标记当前页面用于导航高亮
+    const currentPageElement = document.querySelector('body');
+    if (currentPageElement) {
+        currentPageElement.setAttribute('data-page', 'luopan-room-status');
+    }
+});
+
+function initializeRoomStatus() {
+    // 加载房态数据
+    loadRoomStatusData();
+    
+    // 设置自动刷新 - 每5分钟
+    setInterval(loadRoomStatusData, 5 * 60 * 1000);
+}
+
+// 加载房态数据
+async function loadRoomStatusData() {
+    console.log('🏠 加载房态数据');
+
+    const loadingEl = document.getElementById('roomStatusLoading');
+    const errorEl = document.getElementById('roomStatusError');
+    const contentEl = document.getElementById('roomStatusContent');
+
+    loadingEl.style.display = 'block';
+    errorEl.style.display = 'none';
+    contentEl.style.display = 'none';
+
+    try {
+        // 添加时间戳防止缓存
+        const timestamp = new Date().getTime();
+        
+        // 获取房间状态数据
+        const response = await fetch(`/api/room-status/all?_t=${timestamp}`, {
+            cache: 'no-cache',
+            headers: {
+                'Cache-Control': 'no-cache',
+                'Pragma': 'no-cache'
+            }
+        });
+        
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+        
+        const roomStatusData = await response.json();
+        
+        console.log('🏠 房态数据响应:', roomStatusData);
+
+        if (roomStatusData.success) {
+            renderRoomStatusData(roomStatusData.data);
+            loadingEl.style.display = 'none';
+            contentEl.style.display = 'block';
+            
+            // 更新最后更新时间
+            updateLastUpdateTime();
+        } else {
+            throw new Error(roomStatusData.error || '获取房态数据失败');
+        }
+
+    } catch (error) {
+        console.error('❌ 加载房态数据失败:', error);
+        loadingEl.style.display = 'none';
+        errorEl.textContent = `❌ 加载房态数据失败: ${error.message}`;
+        errorEl.style.display = 'block';
+    }
+}
+
+// 渲染房态数据
+function renderRoomStatusData(data) {
+    const hotelsGrid = document.getElementById('hotelsGrid');
+
+    if (!data.hotels || data.hotels.length === 0) {
+        hotelsGrid.innerHTML = `
+            <div class="col-12">
+                <div class="text-center py-4">
+                    <h5>🏠 房态数据</h5>
+                    <p class="text-muted mt-3">暂无酒店房态数据</p>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    // 按总房间数从大到小排序
+    const sortedHotels = [...data.hotels].sort((a, b) => (b.totalRooms || 0) - (a.totalRooms || 0));
+
+    hotelsGrid.innerHTML = sortedHotels.map(hotel => {
+        return `
+            <div class="col-lg-6 col-xl-4 mb-4">
+                <div class="hotel-card">
+                    <div class="hotel-name">${hotel.hotelName || hotel.name}</div>
+                    
+                    <!-- 房间统计 -->
+                    <div class="room-stats-grid">
+                        <div class="stat-item">
+                            <div class="stat-label">总房间</div>
+                            <div class="stat-value">${hotel.totalRooms || 0}</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-label">已出租</div>
+                            <div class="stat-value highlight">${hotel.stats?.rentRooms || 0}</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-label">入住率</div>
+                            <div class="stat-value">${((hotel.stats?.occupancyRate || 0)).toFixed(1)}%</div>
+                        </div>
+                    </div>
+
+                    <!-- 房间状态统计 -->
+                    <div class="room-status-summary">
+                        ${generateRoomStatusSummary(hotel.roomStatus || {})}
+                    </div>
+
+                    <!-- 房间网格 -->
+                    <div class="rooms-grid">
+                        ${generateRoomGrid(hotel.rooms || [])}
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+// 生成房间状态统计
+function generateRoomStatusSummary(statusCounts) {
+    const statuses = [
+        { key: '预抵', label: '预抵', class: 'status-预抵' },
+        { key: '在住', label: '在住', class: 'status-在住' },
+        { key: '预离', label: '预离', class: 'status-预离' },
+        { key: '维修', label: '维修', class: 'status-维修' },
+        { key: '自留', label: '自留', class: 'status-自留' },
+        { key: '可售', label: '可售', class: 'status-可售' }
+    ];
+
+    return statuses.map(status => `
+        <div class="status-item">
+            <div class="status-count ${status.class}">${statusCounts[status.key] || 0}</div>
+            <div class="status-label">${status.label}</div>
+        </div>
+    `).join('');
+}
+
+// 生成房间网格
+function generateRoomGrid(rooms) {
+    if (!rooms || rooms.length === 0) {
+        return '<div class="text-center text-muted">暂无房间数据</div>';
+    }
+
+    return rooms.map(room => {
+        const status = room.status || '可售';
+        const roomNumber = room.roomNumber || room.room_number || '?';
+        
+        return `
+            <div class="room-cell room-${status}" 
+                 title="房间${roomNumber} - ${status}"
+                 onclick="showRoomDetail('${roomNumber}', '${status}')">
+                ${roomNumber}
+            </div>
+        `;
+    }).join('');
+}
+
+// 显示房间详情（弹窗）
+function showRoomDetail(roomNumber, status) {
+    alert(`房间 ${roomNumber}\n状态: ${status}`);
+}
+
+// 更新最后更新时间
+function updateLastUpdateTime() {
+    const now = new Date();
+    const timeString = now.toLocaleTimeString('zh-CN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+    });
+    
+    const lastUpdateEl = document.getElementById('lastUpdateTime');
+    if (lastUpdateEl) {
+        lastUpdateEl.textContent = timeString;
+    }
+}
+
+// 刷新房态数据
+function refreshRoomStatus() {
+    loadRoomStatusData();
+}
+</script>
+
+<%- include('../partials/footer') %>

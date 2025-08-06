@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>房态图 - 富米酒店管理系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/luopan-unified.css">
+    <style>
+        /* 保留页面特定的渐变背景和字体样式 */
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background-attachment: fixed;
+            color: #1d1d1f;
+            line-height: 1.6;
+            font-size: 16px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-unified">
+        <div class="container-fluid">
+            <a class="navbar-brand navbar-brand-unified" href="/luopan-dashboard.html">
+                <i class="fas fa-hotel me-2"></i>
+                富米酒店
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav navbar-nav-unified ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link nav-link-unified" href="/luopan-dashboard.html">罗盘首页</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link nav-link-unified active" href="/room-status.html">房态图</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link nav-link-unified" href="/sync-test.html">同步测试</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link nav-link-unified" href="/sync-historical.html">历史同步</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link nav-link-unified" href="/monthly-targets.html">任务设定</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-unified">
+        <!-- 页面标题区域 -->
+        <div class="page-header-unified">
+            <h1 class="page-title-unified">🏨 实时房态图</h1>
+            <p class="page-subtitle-unified">各酒店房间状态和经营数据实时监控</p>
+            <div class="text-white-50 mt-3">
+                <i class="fas fa-sync-alt me-2"></i>数据每10分钟自动刷新 | 最后更新: <span id="lastUpdate">加载中...</span>
+            </div>
+        </div>
+
+        <!-- 加载状态 -->
+        <div id="loadingIndicator" class="card-unified">
+            <div class="card-body-unified text-center">
+                <div class="loading-spinner mx-auto"></div>
+                <p class="mt-3 mb-0">正在加载房态数据...</p>
+            </div>
+        </div>
+
+        <!-- 错误消息 -->
+        <div id="errorMessage" class="card-unified" style="display: none;">
+            <div class="card-body-unified text-center">
+                <i class="fas fa-exclamation-triangle text-danger me-2"></i>
+                <span>加载失败，请稍后重试</span>
+            </div>
+        </div>
+
+        <!-- API错误提示 -->
+        <div id="apiErrorAlert" class="card-unified" style="display: none;">
+            <div class="card-header-unified">
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                房间数据暂时不可用
+            </div>
+            <div class="card-body-unified">
+                <p class="mb-2">房间信息API服务暂时无法访问，正在尝试重新连接...</p>
+                <p class="text-muted mb-3">账务和收入数据正常，房间状态数据将在服务恢复后自动更新</p>
+                <button id="manualRetryBtn" class="btn btn-primary-unified">
+                    <i class="fas fa-redo me-2"></i>立即重试
+                </button>
+            </div>
+        </div>
+
+        <!-- 酒店卡片容器 -->
+        <div id="hotelsContainer" class="grid-unified grid-2" style="display: none;">
+            <!-- 酒店卡片将在这里动态生成 -->
+        </div>
+
+        <!-- 更新时间显示 -->
+        <div class="text-center text-white-50 mt-4" id="updateTime">
+            <!-- 更新时间将在这里显示 -->
+        </div>
+    </div>
+
+    <script>
+        let refreshInterval;
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🚀 页面加载完成，开始初始化...');
+            loadRoomStatus();
+            // 设置10分钟自动刷新
+            refreshInterval = setInterval(loadRoomStatus, 10 * 60 * 1000);
+        });
+
+        // 加载房态数据
+        async function loadRoomStatus() {
+            const loadingIndicator = document.getElementById('loadingIndicator');
+            const errorMessage = document.getElementById('errorMessage');
+            const apiErrorAlert = document.getElementById('apiErrorAlert');
+            const hotelsContainer = document.getElementById('hotelsContainer');
+            const lastUpdate = document.getElementById('lastUpdate');
+
+            try {
+                loadingIndicator.style.display = 'block';
+                errorMessage.style.display = 'none';
+                apiErrorAlert.style.display = 'none';
+                hotelsContainer.style.display = 'none';
+
+                console.log('🏠 开始加载房态数据...');
+
+                let result;
+                try {
+                    const today = new Date().toISOString().split('T')[0];
+                    const timestamp = new Date().getTime();
+                    const url = `/luopan/api/room-status?date=${today}&_t=${timestamp}`;
+
+                    console.log('📡 请求URL:', url);
+
+                    const response = await fetch(url, {
+                        cache: 'no-cache',
+                        headers: {
+                            'Cache-Control': 'no-cache',
+                            'Pragma': 'no-cache'
+                        }
+                    });
+
+                    console.log('📡 API响应状态:', response.status, response.statusText);
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+
+                    result = await response.json();
+                    console.log('✅ 房态数据加载成功:', result);
+                } catch (fetchError) {
+                    console.error('🔴 API请求失败:', fetchError);
+                    throw fetchError;
+                }
+
+                console.log('🔍 检查API响应数据结构:', result);
+
+                if (result.success && result.data && result.data.hotels) {
+                    console.log('📊 找到酒店数据:', result.data.hotels.length, '个酒店');
+
+                    // 检查是否有房间数据API错误
+                    const hasRoomDataErrors = result.data.hotels.some(hotel =>
+                        hotel.totalRooms === 0 && hotel.roomStatusMessage && hotel.roomStatusMessage.includes('API')
+                    );
+
+                    if (hasRoomDataErrors) {
+                        console.warn('⚠️ 检测到房间数据API错误');
+                        apiErrorAlert.style.display = 'block';
+                    }
+
+                    displayHotels(result.data.hotels);
+                    lastUpdate.textContent = new Date().toLocaleString('zh-CN');
+
+                    loadingIndicator.style.display = 'none';
+                    hotelsContainer.style.display = 'grid';
+                } else if (!result.success && result.errorType === 'timeout') {
+                    // 处理超时错误，显示友好的错误信息
+                    console.warn('⚠️ API服务超时:', result.error);
+
+                    loadingIndicator.style.display = 'none';
+                    errorMessage.style.display = 'block';
+                    errorMessage.innerHTML = `
+                        <div style="text-align: center;">
+                            <div style="font-size: 2rem; margin-bottom: 1rem;">🔄</div>
+                            <div style="font-size: 1.2rem; margin-bottom: 1rem; color: #f39c12;">服务连接中...</div>
+                            <div style="margin-bottom: 1rem;">${result.error}</div>
+                            <div style="font-size: 0.9rem; color: #7f8c8d;">
+                                系统将在 ${result.retryAfter || 30} 秒后自动重试
+                            </div>
+                            <button onclick="loadRoomStatus()" style="
+                                margin-top: 1rem;
+                                padding: 0.5rem 1rem;
+                                background: #3498db;
+                                color: white;
+                                border: none;
+                                border-radius: 4px;
+                                cursor: pointer;
+                            ">立即重试</button>
+                        </div>
+                    `;
+
+                    // 自动重试
+                    setTimeout(() => {
+                        console.log('🔄 自动重试加载房态数据...');
+                        loadRoomStatus();
+                    }, (result.retryAfter || 30) * 1000);
+                } else {
+                    console.error('❌ 数据格式错误:', result);
+                    throw new Error(result.error || '数据格式错误');
+                }
+
+            } catch (error) {
+                console.error('❌ 加载房态数据失败:', error);
+                
+                loadingIndicator.style.display = 'none';
+                errorMessage.style.display = 'block';
+                errorMessage.innerHTML = `❌ 加载失败: ${error.message}`;
+            }
+        }
+
+        // 显示酒店数据
+        function displayHotels(hotels) {
+            const container = document.getElementById('hotelsContainer');
+
+            if (!hotels || hotels.length === 0) {
+                console.warn('⚠️ 没有找到酒店数据');
+                container.innerHTML = '<div class="error">暂无酒店数据</div>';
+                return;
+            }
+
+            console.log('🏨 开始渲染', hotels.length, '个酒店卡片');
+            try {
+                container.innerHTML = hotels.map(hotel => {
+                    console.log('🏨 渲染酒店:', hotel.hotelName || hotel.name);
+                    return createHotelCard(hotel);
+                }).join('');
+            } catch (renderError) {
+                console.error('🔴 渲染酒店卡片失败:', renderError);
+                container.innerHTML = `<div class="error">渲染失败: ${renderError.message}</div>`;
+            }
+        }
+
+        // 创建酒店卡片
+        function createHotelCard(hotel) {
+            // 修正数据结构匹配
+            const occupancyRate = hotel.stats?.occupancyRate || 0;
+            const avgPrice = hotel.stats?.avgRoomRate || 0;
+            const revenue = hotel.stats?.roomFeeRevenue || 0;
+            const revPar = hotel.stats?.revPar || 0;
+
+            return `
+                <div class="hotel-card">
+                    <div class="hotel-header">
+                        <div class="hotel-name">${hotel.hotelName || hotel.name}</div>
+                        <div class="hotel-status">${hotel.totalRooms}间</div>
+                    </div>
+
+                    <div class="metrics-row">
+                        <div class="metric occupancy-rate">
+                            <div class="metric-label">过夜出租率</div>
+                            <div class="metric-value">${occupancyRate.toFixed(1)}%</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">过夜均价</div>
+                            <div class="metric-value">¥${avgPrice.toFixed(0)}</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">房费收入</div>
+                            <div class="metric-value">¥${revenue.toFixed(0)}</div>
+                        </div>
+                    </div>
+
+                    <div class="room-stats">
+                        <div class="room-stat pending">
+                            <div class="room-stat-number">${hotel.roomStatus?.['预抵'] || 0}</div>
+                            <div class="room-stat-label">预抵</div>
+                        </div>
+                        <div class="room-stat occupied">
+                            <div class="room-stat-number">${hotel.roomStatus?.['在住'] || 0}</div>
+                            <div class="room-stat-label">在住</div>
+                        </div>
+                        <div class="room-stat maintenance">
+                            <div class="room-stat-number">${hotel.roomStatus?.['维修'] || 0}</div>
+                            <div class="room-stat-label">维修</div>
+                        </div>
+                        <div class="room-stat reserved">
+                            <div class="room-stat-number">${hotel.roomStatus?.['自留'] || 0}</div>
+                            <div class="room-stat-label">自用</div>
+                        </div>
+                        <div class="room-stat checkout">
+                            <div class="room-stat-number">${hotel.roomStatus?.['预离'] || 0}</div>
+                            <div class="room-stat-label">预离</div>
+                        </div>
+                        <div class="room-stat vacant">
+                            <div class="room-stat-number">${hotel.stats?.availableRooms || 0}</div>
+                            <div class="room-stat-label">可售</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 添加重试按钮事件监听
+        document.addEventListener('DOMContentLoaded', function() {
+            const manualRetryBtn = document.getElementById('manualRetryBtn');
+            if (manualRetryBtn) {
+                manualRetryBtn.addEventListener('click', function() {
+                    console.log('🔄 手动重试加载房态数据...');
+                    loadRoomStatus();
+                });
+            }
+        });
+
+        // 页面卸载时清理定时器
+        window.addEventListener('beforeunload', function() {
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+            }
+        });
+    </script>
+</body>
+</html>

@@ -19,7 +19,7 @@ try {
 }
 
 // 环境变量配置
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3002;
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const SESSION_SECRET = process.env.SESSION_SECRET || 'fumi-guest-service-secret-key-2024';
 
@@ -29,11 +29,15 @@ const authRouter = require('./routes/auth');
 const dashboardRouter = require('./routes/dashboard');
 const guestServiceRouter = require('./routes/guest-service');
 const financeRouter = require('./routes/finance');
+const businessRouter = require('./routes/business');
 const publicRouter = require('./routes/public');
 const wechatRouter = require('./routes/wechat');
 const wechatReplyRouter = require('./routes/wechat-reply');
 const adminRouter = require('./routes/admin');
 const wechatUsersRouter = require('./routes/wechat-users');
+const luopanRouter = require('./routes/luopan');
+const apiRouter = require('./routes/api');
+const historicalSyncRouter = require('./routes/historical-sync');
 
 // 创建Express应用
 const app = express();
@@ -50,19 +54,21 @@ app.use(methodOverride('_method'));
 // 微信消息需要原始XML处理
 app.use('/wechat', express.raw({ type: 'text/xml' }));
 
-app.use(express.static(path.join(__dirname, 'public')));
-
 // Session配置 - 使用文件存储
 app.use(session({
   store: new FileStore({
     path: './sessions',
     ttl: 86400, // 24小时
-    reapInterval: 3600 // 1小时清理一次过期session
+    reapInterval: 3600, // 1小时清理一次过期session
+    retries: 0, // 不重试，避免创建备份文件
+    encoding: 'utf8',
+    logFn: function() {} // 禁用日志避免干扰
   }),
   secret: SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
   rolling: true, // 每次请求都重新设置过期时间
+  name: 'fumi.sid', // 自定义session名称
   cookie: {
     secure: false, // HTTP环境设为false
     httpOnly: true,
@@ -73,12 +79,22 @@ app.use(session({
 
 // 全局中间件：将用户信息添加到res.locals
 app.use((req, res, next) => {
-  res.locals.user = req.session.userId ? {
-    id: req.session.userId,
-    username: req.session.username,
-    role: req.session.role
-  } : null;
-  res.locals.isAuthenticated = !!req.session.userId;
+  try {
+    res.locals.user = req.session.userId ? {
+      id: req.session.userId,
+      username: req.session.username,
+      role: req.session.role
+    } : null;
+    res.locals.isAuthenticated = !!req.session.userId;
+  } catch (error) {
+    console.error('Session error:', error);
+    // 如果session有问题，清除它
+    req.session.destroy((err) => {
+      if (err) console.error('Failed to destroy session:', err);
+    });
+    res.locals.user = null;
+    res.locals.isAuthenticated = false;
+  }
   next();
 });
 
@@ -96,11 +112,18 @@ app.use('/auth', authRouter);
 app.use('/dashboard', dashboardRouter);
 app.use('/guest-service', guestServiceRouter);
 app.use('/finance', financeRouter);
+app.use('/business', businessRouter);
+app.use('/luopan', luopanRouter);
+app.use('/api', apiRouter);
+app.use('/historical-sync', historicalSyncRouter);
 app.use('/public', publicRouter);
 app.use('/wechat', wechatRouter);
 app.use('/wechat-reply', wechatReplyRouter);
 app.use('/admin', adminRouter);
 app.use('/', wechatUsersRouter);
+
+// 静态文件服务（放在路由之后，避免与动态路由冲突）
+app.use(express.static(path.join(__dirname, 'public')));
 
 // 404 错误处理
 app.use((req, res, next) => {
@@ -157,11 +180,12 @@ process.on('SIGINT', () => {
 });
 
 // 启动服务器
-app.listen(PORT, () => {
+const ACTUAL_PORT = PORT;  // 使用环境变量配置的端口
+app.listen(ACTUAL_PORT, () => {
   console.log('='.repeat(50));
   console.log('富米内部系统 - 客房服务MVP');
   console.log('='.repeat(50));
-  console.log(`服务器运行在: http://localhost:${PORT}`);
+  console.log(`服务器运行在: http://localhost:${ACTUAL_PORT}`);
   console.log(`环境模式: ${NODE_ENV}`);
   console.log(`数据库类型: ${process.env.DB_TYPE || 'sqlite'}`);
   console.log('='.repeat(50));

@@ -129,4 +129,52 @@ $RECYCLE.BIN/
 .DS_Store
 .AppleDouble
 .LSOverride
-Icon? 
+Icon?
+
+# 项目特定的临时文件
+test-*.js
+debug-*.js
+check-*.js
+fix-*.js
+quick-*.js
+analyze-*.js
+verify-*.js
+complete-*.js
+final-*.js
+minimal-test.js
+acceptance-criteria.js
+implementation-*.js
+migrate-*.js
+prepare-*.js
+progress-*.js
+start-*.js
+simulate-*.js
+super-*.js
+
+# Cookies和调试文件
+cookies*.txt
+test_cookies.txt
+debug_response.html
+*_analysis.json
+implementation_state.json
+nul
+
+# 备份和临时目录
+backup_*/
+newluopan*/
+sessions/
+
+# 中文文档文件
+*指南*.md
+*报告*.md
+*完成*.md
+*演示*.md
+*详解*.md
+
+# 奇怪的编码文件名
+"E*"
+"services*"
+
+# 批处理文件
+*.bat
+claude-helper.bat 

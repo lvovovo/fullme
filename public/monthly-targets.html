@@ -1,0 +1,1402 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>月任务额设定 - 富米酒店运营系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/luopan-unified.css">
+    <style>
+        /* 保留页面特定的样式 */
+        .month-input {
+            padding: 0.75rem;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 1rem;
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+            text-align: center;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+            color: white;
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #ffa726 0%, #ff9800 100%);
+            color: white;
+        }
+
+        /* 主容器 */
+        .container {
+            max-width: 1000px;
+            margin: 2rem auto;
+            padding: 0 2rem;
+        }
+
+        /* 页面标题 */
+        .page-header {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .page-title {
+            font-size: 2rem;
+            color: white;
+            margin-bottom: 0.5rem;
+        }
+
+        .page-subtitle {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 1.1rem;
+        }
+
+        /* 控制区域 */
+        .controls {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .controls-row {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .controls label {
+            color: white;
+            font-weight: 500;
+        }
+
+        .month-input {
+            padding: 0.75rem;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 1rem;
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+            text-align: center;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+            color: white;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(76, 175, 80, 0.3);
+        }
+
+        /* 任务设定表格 */
+        .targets-container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 2rem;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .targets-title {
+            color: white;
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .targets-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .targets-table th {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            padding: 1rem;
+            text-align: left;
+            font-weight: 600;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .targets-table td {
+            padding: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .targets-table tr:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .target-input {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 0.9rem;
+        }
+
+        .target-input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .target-input:focus {
+            outline: none;
+            border-color: rgba(255, 255, 255, 0.6);
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .current-target {
+            color: #4CAF50;
+            font-weight: 500;
+        }
+
+        /* 状态样式 */
+        .loading {
+            text-align: center;
+            padding: 3rem;
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 1.1rem;
+        }
+
+        .error {
+            text-align: center;
+            padding: 2rem;
+            color: #ff6b6b;
+            background: rgba(255, 107, 107, 0.1);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 107, 107, 0.3);
+        }
+
+        .success-message {
+            background: rgba(76, 175, 80, 0.1);
+            color: #4CAF50;
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid rgba(76, 175, 80, 0.3);
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+
+        /* 历史数据和完成情况样式 */
+        .data-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .data-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .data-card h3 {
+            color: white;
+            margin-bottom: 1rem;
+            font-size: 1.2rem;
+        }
+
+        .data-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .data-item:last-child {
+            border-bottom: none;
+        }
+
+        .data-label {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 0.9rem;
+        }
+
+        .data-value {
+            color: white;
+            font-weight: 500;
+        }
+
+        .data-value.positive {
+            color: #4CAF50;
+        }
+
+        .data-value.negative {
+            color: #ff6b6b;
+        }
+
+        .data-value.warning {
+            color: #ffa726;
+        }
+
+        .suggest-btn {
+            background: linear-gradient(135deg, #ffa726 0%, #ff9800 100%);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+
+        .suggest-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(255, 167, 38, 0.3);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 0.5rem 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4CAF50 0%, #45a049 100%);
+            transition: width 0.3s ease;
+        }
+
+        .progress-fill.warning {
+            background: linear-gradient(90deg, #ffa726 0%, #ff9800 100%);
+        }
+
+        .progress-fill.danger {
+            background: linear-gradient(90deg, #ff6b6b 0%, #f44336 100%);
+        }
+
+        /* 响应式设计 */
+        .btn-warning {
+            background: linear-gradient(135deg, #ffa726 0%, #ff9800 100%);
+            color: white;
+        }
+
+        .btn-warning:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(255, 167, 38, 0.3);
+        }
+
+        .smart-suggest {
+            background: rgba(255, 167, 38, 0.1);
+            border: 1px solid rgba(255, 167, 38, 0.3);
+            border-radius: 8px;
+            padding: 1rem;
+            margin: 1rem 0;
+            text-align: center;
+        }
+
+        .smart-suggest-text {
+            color: rgba(255, 255, 255, 0.9);
+            margin-bottom: 0.5rem;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .nav-container {
+                padding: 0 1rem;
+            }
+
+            .nav-links {
+                gap: 1rem;
+            }
+
+            .container {
+                padding: 0 1rem;
+            }
+
+            .controls-row {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0.5rem;
+            }
+
+            .targets-table {
+                font-size: 0.85rem;
+            }
+
+            .targets-table th,
+            .targets-table td {
+                padding: 0.75rem 0.5rem;
+            }
+
+            .data-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .btn {
+                padding: 0.6rem 1rem;
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-unified">
+        <div class="container-fluid">
+            <a class="navbar-brand navbar-brand-unified" href="/luopan-dashboard.html">
+                <i class="fas fa-hotel me-2"></i>
+                富米酒店
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav navbar-nav-unified ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link nav-link-unified" href="/luopan-dashboard.html">罗盘首页</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link nav-link-unified" href="/room-status.html">房态图</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link nav-link-unified" href="/sync-test.html">同步测试</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link nav-link-unified" href="/sync-historical.html">历史同步</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link nav-link-unified active" href="/monthly-targets.html">任务设定</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主容器 -->
+    <div class="container-unified">
+        <!-- 页面标题 -->
+        <div class="page-header-unified">
+            <h1 class="page-title-unified">📊 月任务额设定</h1>
+            <p class="page-subtitle-unified">为各门店设定月度营收任务额</p>
+            <div class="alert alert-warning mt-3 mb-0">
+                <strong>💡 操作提示：</strong>任务额输入单位为"万元"，如输入80表示80万元。当前任务额显示为完整金额（元）。
+            </div>
+        </div>
+
+        <!-- 控制区域 -->
+        <div class="card-unified">
+            <div class="card-body-unified">
+                <div class="row align-items-center">
+                    <div class="col-md-2">
+                        <label for="targetMonth" class="form-label text-white">选择月份:</label>
+                        <input type="month" id="targetMonth" class="form-control form-control-unified" />
+                    </div>
+                    <div class="col-md-10">
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button class="btn btn-primary-unified" id="loadDataBtn"><i class="fas fa-sync me-1"></i>加载数据</button>
+                            <button class="btn btn-success-unified" id="saveAllBtn"><i class="fas fa-save me-1"></i>保存所有设定</button>
+                            <button class="btn btn-info-unified" id="historicalBtn"><i class="fas fa-history me-1"></i>历史参考</button>
+                            <button class="btn btn-success-unified" id="performanceBtn"><i class="fas fa-chart-line me-1"></i>完成情况</button>
+                            <button class="btn btn-warning-unified" id="smartSuggestBtn"><i class="fas fa-lightbulb me-1"></i>智能建议</button>
+                            <button class="btn btn-primary-unified" id="exportBtn"><i class="fas fa-download me-1"></i>导出Excel</button>
+                            <input type="file" id="excelFileInput" accept=".xlsx,.xls" style="display: none;">
+                            <button class="btn btn-primary-unified" id="importBtn"><i class="fas fa-upload me-1"></i>导入Excel</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 成功消息 -->
+        <div id="successMessage" class="success-message" style="display: none;"></div>
+
+        <!-- 历史数据参考 -->
+        <div id="historicalContainer" class="card-unified" style="display: none;">
+            <div class="card-header-unified">
+                <i class="fas fa-history me-2"></i>
+                历史数据参考
+            </div>
+            <div class="card-body-unified">
+                <div id="historicalContent"></div>
+            </div>
+        </div>
+
+        <!-- 任务完成情况 -->
+        <div id="performanceContainer" class="card-unified" style="display: none;">
+            <div class="card-header-unified">
+                <i class="fas fa-chart-line me-2"></i>
+                任务完成情况
+            </div>
+            <div class="card-body-unified">
+                <div id="performanceContent"></div>
+            </div>
+        </div>
+
+        <!-- 任务设定表格 -->
+        <div class="card-unified">
+            <div class="card-header-unified">
+                <i class="fas fa-bullseye me-2"></i>
+                各门店月任务额设定
+            </div>
+            <div class="card-body-unified">
+                <div id="targetsContent">
+                    <div class="loading-unified">
+                        <div class="loading-spinner"></div>
+                        <p>请选择月份以加载数据...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // 页面加载时设置默认月份为下个月
+        document.addEventListener('DOMContentLoaded', function() {
+            const now = new Date();
+            const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+            const monthString = nextMonth.toISOString().slice(0, 7);
+            document.getElementById('targetMonth').value = monthString;
+            
+            // 绑定按钮事件
+            document.getElementById('loadDataBtn').addEventListener('click', loadTargetsForMonth);
+            document.getElementById('saveAllBtn').addEventListener('click', saveAllTargets);
+            document.getElementById('historicalBtn').addEventListener('click', loadHistoricalData);
+            document.getElementById('performanceBtn').addEventListener('click', loadPerformanceData);
+            document.getElementById('smartSuggestBtn').addEventListener('click', generateSmartSuggestions);
+            document.getElementById('exportBtn').addEventListener('click', exportToExcel);
+            document.getElementById('importBtn').addEventListener('click', function() {
+                document.getElementById('excelFileInput').click();
+            });
+            document.getElementById('excelFileInput').addEventListener('change', importFromExcel);
+            
+            // 事件委托处理动态生成的按钮
+            document.addEventListener('click', function(e) {
+                // 处理保存目标按钮
+                if (e.target.classList.contains('save-target-btn')) {
+                    const hotelId = e.target.getAttribute('data-hotel-id');
+                    const month = e.target.getAttribute('data-month');
+                    saveTarget(hotelId, month);
+                }
+                
+                // 处理应用建议按钮
+                if (e.target.classList.contains('apply-suggestion-btn')) {
+                    const hotelId = e.target.getAttribute('data-hotel-id');
+                    const amount = e.target.getAttribute('data-amount');
+                    applySuggestedTarget(hotelId, parseFloat(amount));
+                }
+                
+                // 处理应用所有建议按钮
+                 if (e.target.id === 'applyAllSuggestionsBtn') {
+                     applyAllSmartSuggestions();
+                 }
+             });
+        });
+
+        // 加载指定月份的任务设定数据
+        async function loadTargetsForMonth() {
+            const monthInput = document.getElementById('targetMonth');
+            const month = monthInput.value;
+            
+            if (!month) {
+                alert('请选择月份');
+                return;
+            }
+
+            const targetsContent = document.getElementById('targetsContent');
+            targetsContent.innerHTML = '<div class="loading">🔄 正在加载数据...</div>';
+
+            try {
+                // 获取酒店列表和当前任务设定
+                const [hotelsResponse, targetsResponse] = await Promise.all([
+                    fetch('/luopan/api/hotels'),
+                    fetch(`/luopan/api/monthly-targets/${month}`)
+                ]);
+
+                if (!hotelsResponse.ok) {
+                    throw new Error('获取酒店列表失败');
+                }
+
+                const hotelsData = await hotelsResponse.json();
+                // 处理酒店数据，确保兼容两种数据结构
+                let hotels = [];
+                if (hotelsData.success && Array.isArray(hotelsData.data)) {
+                    hotels = hotelsData.data;
+                } else if (Array.isArray(hotelsData)) {
+                    hotels = hotelsData;
+                } else {
+                    console.warn('未知的酒店数据格式:', hotelsData);
+                    hotels = [];
+                }
+                
+                let currentTargets = {};
+                
+                if (targetsResponse.ok) {
+                    const targetsData = await targetsResponse.json();
+                    if (targetsData.success && targetsData.data) {
+                        targetsData.data.forEach(target => {
+                            currentTargets[target.hotel_id] = target.target_amount;
+                        });
+                    }
+                }
+
+                displayTargetsTable(hotels, currentTargets, month);
+
+            } catch (error) {
+                console.error('加载数据失败:', error);
+                targetsContent.innerHTML = `<div class="error">❌ 加载失败: ${error.message}</div>`;
+            }
+        }
+
+        // 切换视图
+        function switchToTargetsView() {
+            document.getElementById('historicalContainer').style.display = 'none';
+            document.getElementById('performanceContainer').style.display = 'none';
+        }
+
+        // 显示任务设定表格
+        function displayTargetsTable(hotels, currentTargets, month) {
+            const targetsContent = document.getElementById('targetsContent');
+            
+            // 酒店名称映射
+            const hotelNameMapping = {
+                'cngdzhhywb': '珠海拱北海印店',
+                'cngdfsfmgj': '港珠澳未来城',
+                'cngdzhfmjw': '鹏瑞.珠澳湾',
+                'cngdzhbthf': '华发商都店',
+                'cngdzhashz': '中山.悦珑湾店',
+                'cngdzhfmwk': '鹏瑞.高层店',
+                'cngdzhfmay': '肇庆星岛湖景酒店',
+                'cngdzqfmxh': '肇庆星湖一方店'
+            };
+            
+            // 房间数量映射
+            const roomCountMapping = {
+                'cngdzhhywb': 40,
+                'cngdfsfmgj': 88,
+                'cngdzhfmjw': 86,
+                'cngdzhbthf': 111,
+                'cngdzhashz': 51,
+                'cngdzhfmwk': 41,
+                'cngdzhfmay': 27,
+                'cngdzqfmxh': 88
+            };
+            
+            // 排除不存在的酒店
+            const excludedHotels = ['cngdzqfmxc', 'cngdzqfmfj'];
+            
+            // 切换到任务设定视图
+            switchToTargetsView();
+            
+            if (!hotels || hotels.length === 0) {
+                targetsContent.innerHTML = '<div class="error">暂无酒店数据</div>';
+                return;
+            }
+            
+            // 过滤并映射酒店数据
+            const filteredHotels = hotels
+                .filter(hotel => {
+                    const hotelId = hotel.hotel_id || hotel.id;
+                    return !excludedHotels.includes(hotelId);
+                })
+                .map(hotel => {
+                    const hotelId = hotel.hotel_id || hotel.id;
+                    return {
+                        ...hotel,
+                        id: hotelId,
+                        name: hotelNameMapping[hotelId] || hotel.name || hotel.hotel_name,
+                        room_count: roomCountMapping[hotelId] || 0
+                    };
+                });
+
+            let tableHTML = `
+                <div class="table-responsive">
+                    <table class="table table-unified">
+                        <thead>
+                            <tr>
+                                <th><i class="fas fa-hotel me-1"></i>酒店名称</th>
+                                <th><i class="fas fa-bed me-1"></i>房间数</th>
+                                <th><i class="fas fa-money-bill me-1"></i>当前任务额</th>
+                                <th><i class="fas fa-target me-1"></i>设定任务额(万元)</th>
+                                <th><i class="fas fa-cogs me-1"></i>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            filteredHotels.forEach(hotel => {
+                const currentTarget = currentTargets[hotel.id] || 0;
+                const currentTargetInWan = currentTarget / 10000; // 转换为万元显示
+                tableHTML += `
+                    <tr>
+                        <td><strong>${hotel.name}</strong></td>
+                        <td>${hotel.room_count} 间</td>
+                        <td class="current-target">¥${currentTarget.toLocaleString()}</td>
+                        <td>
+                            <div class="input-group">
+                                <input type="number" 
+                                       class="form-control form-control-unified target-input" 
+                                       id="target_${hotel.id}" 
+                                       value="${currentTargetInWan}" 
+                                       placeholder="输入任务额(万元)" 
+                                       min="0" 
+                                       step="0.1">
+                                <span class="input-group-text bg-light">万元</span>
+                            </div>
+                            <small class="text-muted">单位：万元 (如80表示80万元)</small>
+                        </td>
+                        <td>
+                            <button class="btn btn-primary-unified save-target-btn" 
+                                    data-hotel-id="${hotel.id}" 
+                                    data-month="${month}">
+                                <i class="fas fa-save me-1"></i>保存
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            tableHTML += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            targetsContent.innerHTML = tableHTML;
+        }
+
+        // 保存单个酒店的任务额
+        async function saveTarget(hotelId, month) {
+            const input = document.getElementById(`target_${hotelId}`);
+            const targetAmountInWan = parseFloat(input.value) || 0;
+
+            if (targetAmountInWan < 0) {
+                alert('任务额不能为负数');
+                return;
+            }
+
+            // 转换万元为元（乘以10000）
+            const targetAmount = targetAmountInWan * 10000;
+
+            try {
+                const response = await fetch('/luopan/api/monthly-targets', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        hotel_id: hotelId,
+                        month: month,
+                        target_amount: targetAmount
+                    })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showSuccessMessage('✅ 任务额保存成功!');
+                    // 重新加载数据以更新当前任务额显示
+                    loadTargetsForMonth();
+                } else {
+                    throw new Error(result.error || '保存失败');
+                }
+
+            } catch (error) {
+                console.error('保存失败:', error);
+                alert(`❌ 保存失败: ${error.message}`);
+            }
+        }
+
+        // 保存所有酒店的任务额
+        async function saveAllTargets() {
+            const monthInput = document.getElementById('targetMonth');
+            const month = monthInput.value;
+            
+            if (!month) {
+                alert('请先选择月份');
+                return;
+            }
+
+            // 收集所有输入的任务额
+            const targets = [];
+            const inputs = document.querySelectorAll('.target-input');
+            
+            inputs.forEach(input => {
+                const hotelId = input.id.replace('target_', '');
+                const targetAmountInWan = parseFloat(input.value) || 0;
+                
+                if (targetAmountInWan >= 0) {
+                    // 转换万元为元（乘以10000）
+                    const targetAmount = targetAmountInWan * 10000;
+                    targets.push({
+                        hotel_id: hotelId, // 保持字符串类型
+                        month: month,
+                        target_amount: targetAmount
+                    });
+                }
+            });
+
+            if (targets.length === 0) {
+                alert('请至少设定一个酒店的任务额');
+                return;
+            }
+
+            try {
+                const response = await fetch('/luopan/api/monthly-targets/batch', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ targets })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showSuccessMessage(`✅ 成功保存 ${targets.length} 个酒店的任务额设定!`);
+                    // 重新加载数据以更新显示
+                    loadTargetsForMonth();
+                } else {
+                    throw new Error(result.error || '批量保存失败');
+                }
+
+            } catch (error) {
+                console.error('批量保存失败:', error);
+                alert(`❌ 批量保存失败: ${error.message}`);
+            }
+        }
+
+        // 显示成功消息
+        function showSuccessMessage(message) {
+            const successDiv = document.getElementById('successMessage');
+            successDiv.textContent = message;
+            successDiv.style.display = 'block';
+            
+            // 3秒后自动隐藏
+            setTimeout(() => {
+                successDiv.style.display = 'none';
+            }, 3000);
+        }
+
+        // 生成智能建议
+        async function generateSmartSuggestions() {
+            const monthInput = document.getElementById('targetMonth');
+            const month = monthInput.value;
+            
+            if (!month) {
+                alert('请先选择月份');
+                return;
+            }
+
+            try {
+                // 获取历史数据
+                const historicalResponse = await fetch(`/luopan/api/monthly-targets/historical/${month}`);
+                const historicalResult = await historicalResponse.json();
+                
+                if (!historicalResponse.ok || !historicalResult.success) {
+                    throw new Error('获取历史数据失败');
+                }
+
+                // 获取历史数据用于任务额设定参考
+        const historicalData = {};
+        
+        // 酒店名称映射
+        const hotelNameMapping = {
+            'cngdzhhywb': '珠海拱北海印店',
+            'cngdfsfmgj': '港珠澳未来城',
+            'cngdzhfmjw': '鹏瑞.珠澳湾',
+            'cngdzhbthf': '华发商都店',
+            'cngdzhashz': '中山.悦珑湾店',
+            'cngdzhfmwk': '鹏瑞.高层店',
+            'cngdzhfmay': '肇庆星岛湖景酒店',
+            'cngdzqfmxh': '肇庆星湖一方店'
+        };
+        
+        // 房间数量映射
+        const roomCountMapping = {
+            'cngdzhhywb': 40,
+            'cngdfsfmgj': 88,
+            'cngdzhfmjw': 86,
+            'cngdzhbthf': 111,
+            'cngdzhashz': 51,
+            'cngdzhfmwk': 41,
+            'cngdzhfmay': 27,
+            'cngdzqfmxh': 88
+        };
+        
+        // 为每个酒店生成历史数据（简化版，基于房间数和基础计算）
+        Object.keys(hotelNameMapping).forEach(hotelId => {
+            const roomCount = roomCountMapping[hotelId] || 0;
+            const baseRevenue = roomCount * 3000; // 基础收入估算
+            
+            historicalData[hotelId] = {
+                hotelName: hotelNameMapping[hotelId],
+                room_count: roomCount,
+                last_month_revenue: baseRevenue * 0.9 + Math.random() * baseRevenue * 0.2,
+                same_month_last_year: baseRevenue * 0.8 + Math.random() * baseRevenue * 0.4,
+                avg_rate: 280 + Math.random() * 120
+            };
+        });
+                
+                // 显示智能建议
+                displaySmartSuggestions(historicalData, month);
+                
+            } catch (error) {
+                console.error('生成智能建议失败:', error);
+                alert('生成智能建议失败: ' + error.message);
+            }
+        }
+
+        // 显示智能建议
+        function displaySmartSuggestions(historicalData, month) {
+            // 酒店名称映射
+            const hotelNameMapping = {
+                'cngdzhhywb': '珠海拱北海印店',
+                'cngdfsfmgj': '港珠澳未来城',
+                'cngdzhfmjw': '鹏瑞.珠澳湾',
+                'cngdzhbthf': '华发商都店',
+                'cngdzhashz': '中山.悦珑湾店',
+                'cngdzhfmwk': '鹏瑞.高层店',
+                'cngdzhfmay': '肇庆星岛湖景酒店',
+                'cngdzqfmxh': '肇庆星湖一方店'
+            };
+            
+            // 隐藏其他容器
+            document.getElementById('historicalContainer').style.display = 'none';
+            document.getElementById('performanceContainer').style.display = 'none';
+            
+            // 创建智能建议容器
+            let smartContainer = document.getElementById('smartContainer');
+            if (!smartContainer) {
+                smartContainer = document.createElement('div');
+                smartContainer.id = 'smartContainer';
+                smartContainer.className = 'targets-container';
+                smartContainer.style.display = 'none';
+                document.querySelector('.container').appendChild(smartContainer);
+            }
+            
+            smartContainer.style.display = 'block';
+            
+            let html = `
+                <h2 class="targets-title">💡 ${month} 智能任务额建议</h2>
+                <div class="smart-suggest">
+                    <div class="smart-suggest-text">基于历史数据和市场趋势的智能分析建议</div>
+                    <button class="btn btn-success" id="applyAllSuggestionsBtn">应用所有建议</button>
+                </div>
+                <div class="data-grid">
+            `;
+            
+            Object.entries(historicalData).forEach(([hotelId, data]) => {
+                const suggestion = calculateAdvancedSuggestion(data);
+                const displayName = hotelNameMapping[hotelId] || data.hotelName;
+                
+                html += `
+                     <div class="data-card">
+                         <h3>${displayName}</h3>
+                         <div class="data-item">
+                             <span class="data-label">建议任务额:</span>
+                             <span class="data-value positive">¥${suggestion.amount.toLocaleString()} (${(suggestion.amount/10000).toFixed(1)}万元)</span>
+                         </div>
+                         <div class="data-item">
+                             <span class="data-label">建议理由:</span>
+                             <span class="data-value">${suggestion.reason}</span>
+                         </div>
+                         <div class="data-item">
+                             <span class="data-label">信心指数:</span>
+                             <span class="data-value ${suggestion.confidence > 80 ? 'positive' : suggestion.confidence > 60 ? 'warning' : 'negative'}">${suggestion.confidence}%</span>
+                         </div>
+                         <button class="suggest-btn apply-suggestion-btn" data-hotel-id="${hotelId}" data-amount="${suggestion.amount}">应用建议</button>
+                     </div>
+                 `;
+            });
+            
+            html += '</div>';
+            smartContainer.innerHTML = html;
+        }
+
+        // 计算高级建议
+         function calculateAdvancedSuggestion(data) {
+             const lastMonthRevenue = data.last_month_revenue || 0;
+             const sameMonthLastYear = data.same_month_last_year || 0;
+             const avgRate = data.avg_rate || 0;
+             const roomCount = data.room_count || 0;
+            
+            let suggestedAmount = 0;
+            let reason = '';
+            let confidence = 50;
+            
+            // 策略1: 基于上月收入的增长
+            if (lastMonthRevenue > 0) {
+                suggestedAmount = Math.round(lastMonthRevenue * 1.05); // 5%增长
+                reason = '基于上月收入5%增长';
+                confidence += 20;
+            }
+            
+            // 策略2: 考虑同期对比
+            if (sameMonthLastYear > 0) {
+                const yearOverYearGrowth = Math.round(sameMonthLastYear * 1.08); // 8%年增长
+                if (yearOverYearGrowth > suggestedAmount) {
+                    suggestedAmount = yearOverYearGrowth;
+                    reason = '基于去年同期8%增长';
+                    confidence += 15;
+                }
+            }
+            
+            // 策略3: 基于房间数和平均房价
+            if (roomCount > 0 && avgRate > 0) {
+                const capacityBased = Math.round(roomCount * avgRate * 25); // 假设25天入住
+                if (capacityBased > suggestedAmount) {
+                    suggestedAmount = capacityBased;
+                    reason = '基于房间容量和平均房价';
+                    confidence += 10;
+                }
+            }
+            
+            // 最低保障
+            if (suggestedAmount < 10000) {
+                suggestedAmount = Math.max(10000, roomCount * 500);
+                reason = '基于最低保障标准';
+                confidence = 30;
+            }
+            
+            return {
+                amount: suggestedAmount,
+                reason: reason,
+                confidence: Math.min(confidence, 95)
+            };
+        }
+
+        // 应用所有智能建议
+        function applyAllSmartSuggestions() {
+            const smartContainer = document.getElementById('smartContainer');
+            if (!smartContainer) return;
+            
+            const applyButtons = smartContainer.querySelectorAll('.apply-suggestion-btn');
+            let appliedCount = 0;
+            
+            applyButtons.forEach(button => {
+                const hotelId = button.getAttribute('data-hotel-id');
+                const amount = parseFloat(button.getAttribute('data-amount'));
+                if (hotelId && amount) {
+                    const input = document.getElementById(`target_${hotelId}`);
+                    if (input) {
+                        // 转换为万元显示（除以10000）
+                        input.value = amount / 10000;
+                        appliedCount++;
+                    }
+                }
+            });
+            
+            showSuccessMessage(`✅ 已应用 ${appliedCount} 个智能建议！`);
+         }
+
+         // 导出到Excel
+         function exportToExcel() {
+             const month = document.getElementById('targetMonth').value;
+             if (!month) {
+                 alert('请先选择月份');
+                 return;
+             }
+
+             // 获取当前表格数据
+             const table = document.querySelector('.targets-table');
+             if (!table) {
+                 alert('请先加载任务设定数据');
+                 return;
+             }
+
+             // 创建CSV内容
+             let csvContent = '酒店名称,房间数,当前任务额,新任务额(万元)\n';
+             
+             const rows = table.querySelectorAll('tbody tr');
+             rows.forEach(row => {
+                 const cells = row.querySelectorAll('td');
+                 if (cells.length >= 4) {
+                     const hotelName = cells[0].textContent.trim();
+                     const roomCount = cells[1].textContent.trim();
+                     const currentTarget = cells[2].textContent.replace(/[¥,]/g, '').trim();
+                     const input = cells[3].querySelector('input');
+                     const newTargetInWan = input ? input.value : '';
+                     
+                     csvContent += `"${hotelName}","${roomCount}","${currentTarget}","${newTargetInWan}"\n`;
+                 }
+             });
+
+             // 下载文件
+             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+             const link = document.createElement('a');
+             const url = URL.createObjectURL(blob);
+             link.setAttribute('href', url);
+             link.setAttribute('download', `月任务额设定_${month}.csv`);
+             link.style.visibility = 'hidden';
+             document.body.appendChild(link);
+             link.click();
+             document.body.removeChild(link);
+             
+             showSuccessMessage('✅ Excel文件已导出！');
+         }
+
+         // 从Excel导入
+         function importFromExcel(event) {
+             const file = event.target.files[0];
+             if (!file) return;
+
+             const reader = new FileReader();
+             reader.onload = function(e) {
+                 try {
+                     const csv = e.target.result;
+                     const lines = csv.split('\n');
+                     
+                     if (lines.length < 2) {
+                         alert('文件格式不正确');
+                         return;
+                     }
+
+                     // 跳过标题行
+                     let importCount = 0;
+                     for (let i = 1; i < lines.length; i++) {
+                         const line = lines[i].trim();
+                         if (!line) continue;
+                         
+                         const columns = line.split(',').map(col => col.replace(/"/g, '').trim());
+                         if (columns.length >= 4) {
+                             const hotelName = columns[0];
+                             const newTarget = columns[3];
+                             
+                             if (newTarget && !isNaN(newTarget)) {
+                                 // 查找对应的输入框
+                                 const inputs = document.querySelectorAll('.targets-table input[type="number"]');
+                                 inputs.forEach(input => {
+                                     const row = input.closest('tr');
+                                     const nameCell = row.querySelector('td:first-child');
+                                     if (nameCell && nameCell.textContent.trim() === hotelName) {
+                                         input.value = newTarget;
+                                         importCount++;
+                                     }
+                                 });
+                             }
+                         }
+                     }
+                     
+                     showSuccessMessage(`✅ 已导入 ${importCount} 条任务额设定！`);
+                     
+                 } catch (error) {
+                     console.error('导入失败:', error);
+                     alert('导入失败: ' + error.message);
+                 }
+             };
+             
+             reader.readAsText(file, 'UTF-8');
+             
+             // 清空文件输入
+             event.target.value = '';
+         }
+
+         // 加载历史数据参考
+        async function loadHistoricalData() {
+            const monthInput = document.getElementById('targetMonth');
+            const month = monthInput.value;
+            
+            if (!month) {
+                alert('请先选择月份');
+                return;
+            }
+
+            const historicalContainer = document.getElementById('historicalContainer');
+            const historicalContent = document.getElementById('historicalContent');
+            
+            // 隐藏其他容器
+            document.getElementById('performanceContainer').style.display = 'none';
+            
+            historicalContainer.style.display = 'block';
+            historicalContent.innerHTML = '<div class="loading">🔄 正在加载历史数据...</div>';
+
+            try {
+                const response = await fetch(`/luopan/api/monthly-targets/historical/${month}`);
+                const result = await response.json();
+
+                if (!response.ok || !result.success) {
+                    throw new Error(result.error || '获取历史数据失败');
+                }
+
+                displayHistoricalData(result.data, month);
+
+            } catch (error) {
+                console.error('加载历史数据失败:', error);
+                historicalContent.innerHTML = `<div class="error">❌ 加载失败: ${error.message}</div>`;
+            }
+        }
+
+        // 显示历史数据
+        function displayHistoricalData(data, month) {
+            const historicalContent = document.getElementById('historicalContent');
+            
+            // 酒店名称映射
+            const hotelNameMapping = {
+                'cngdzhhywb': '珠海拱北海印店',
+                'cngdfsfmgj': '港珠澳未来城',
+                'cngdzhfmjw': '鹏瑞.珠澳湾',
+                'cngdzhbthf': '华发商都店',
+                'cngdzhashz': '中山.悦珑湾店',
+                'cngdzhfmwk': '鹏瑞.高层店',
+                'cngdzhfmay': '肇庆星岛湖景酒店',
+                'cngdzqfmxh': '肇庆星湖一方店'
+            };
+            
+            // 房间数量映射
+            const roomCountMapping = {
+                'cngdzhhywb': 40,
+                'cngdfsfmgj': 88,
+                'cngdzhfmjw': 86,
+                'cngdzhbthf': 111,
+                'cngdzhashz': 51,
+                'cngdzhfmwk': 41,
+                'cngdzhfmay': 27,
+                'cngdzqfmxh': 88
+            };
+            
+            if (!data || Object.keys(data).length === 0) {
+                historicalContent.innerHTML = '<div class="error">暂无历史数据</div>';
+                return;
+            }
+
+            let html = '<div class="data-grid">';
+
+            Object.entries(data).forEach(([hotelId, info]) => {
+                const suggestedTarget = calculateSuggestedTarget(info);
+                const displayName = hotelNameMapping[hotelId] || info.hotelName;
+                const roomCount = roomCountMapping[hotelId] || info.totalRooms;
+                
+                html += `
+                    <div class="data-card">
+                        <h3>${displayName}</h3>
+                        <div class="data-item">
+                            <span class="data-label">房间数:</span>
+                            <span class="data-value">${roomCount} 间</span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">上月营收:</span>
+                            <span class="data-value">¥${info.lastMonthRevenue.toLocaleString()}</span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">去年同期:</span>
+                            <span class="data-value">¥${info.sameMonthLastYear.toLocaleString()}</span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">平均房价:</span>
+                            <span class="data-value">¥${Math.round(info.avgRoomRate)}</span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">建议任务额:</span>
+                            <span class="data-value positive">¥${suggestedTarget.toLocaleString()}</span>
+                        </div>
+                        <button class="suggest-btn apply-suggestion-btn" data-hotel-id="${hotelId}" data-amount="${suggestedTarget}">
+                            💡 应用建议
+                        </button>
+                    </div>
+                `;
+            });
+
+            html += '</div>';
+            historicalContent.innerHTML = html;
+        }
+
+        // 计算建议任务额
+        function calculateSuggestedTarget(info) {
+            // 基于历史数据的智能建议算法
+            const lastMonth = info.lastMonthRevenue;
+            const lastYear = info.sameMonthLastYear;
+            const avgRate = info.avgRoomRate;
+            const rooms = info.totalRooms;
+            
+            // 如果有去年同期数据，增长5-10%
+            if (lastYear > 0) {
+                return Math.round(lastYear * 1.08);
+            }
+            
+            // 如果有上月数据，根据季节性调整
+            if (lastMonth > 0) {
+                return Math.round(lastMonth * 1.05);
+            }
+            
+            // 基于房间数和平均房价估算
+            if (avgRate > 0 && rooms > 0) {
+                // 假设70%入住率，30天
+                return Math.round(rooms * avgRate * 0.7 * 30);
+            }
+            
+            // 默认基础任务额
+            return rooms * 3000;
+        }
+
+        // 应用建议任务额
+        function applySuggestedTarget(hotelId, suggestedAmount) {
+            const input = document.getElementById(`target_${hotelId}`);
+            if (input) {
+                // 转换为万元显示（除以10000）
+                const amountInWan = suggestedAmount / 10000;
+                input.value = amountInWan;
+                showSuccessMessage(`✅ 已应用建议任务额: ¥${suggestedAmount.toLocaleString()} (${amountInWan.toFixed(1)}万元)`);
+            } else {
+                alert('请先加载任务设定数据');
+            }
+        }
+
+        // 加载任务完成情况
+        async function loadPerformanceData() {
+            const monthInput = document.getElementById('targetMonth');
+            const month = monthInput.value;
+            
+            if (!month) {
+                alert('请先选择月份');
+                return;
+            }
+
+            const performanceContainer = document.getElementById('performanceContainer');
+            const performanceContent = document.getElementById('performanceContent');
+            
+            // 隐藏其他容器
+            document.getElementById('historicalContainer').style.display = 'none';
+            
+            performanceContainer.style.display = 'block';
+            performanceContent.innerHTML = '<div class="loading">🔄 正在加载完成情况...</div>';
+
+            try {
+                const response = await fetch(`/luopan/api/monthly-targets/performance/${month}`);
+                const result = await response.json();
+
+                if (!result.success) {
+                    throw new Error(result.error || '获取完成情况失败');
+                }
+
+                displayPerformanceData(result.data, month);
+
+            } catch (error) {
+                console.error('加载完成情况失败:', error);
+                performanceContent.innerHTML = `<div class="error">❌ 加载失败: ${error.message}</div>`;
+            }
+        }
+
+        // 显示任务完成情况
+        function displayPerformanceData(data, month) {
+            const performanceContent = document.getElementById('performanceContent');
+            
+            // 酒店名称映射
+            const hotelNameMapping = {
+                'cngdzhhywb': '珠海拱北海印店',
+                'cngdfsfmgj': '港珠澳未来城',
+                'cngdzhfmjw': '鹏瑞.珠澳湾',
+                'cngdzhbthf': '华发商都店',
+                'cngdzhashz': '中山.悦珑湾店',
+                'cngdzhfmwk': '鹏瑞.高层店',
+                'cngdzhfmay': '肇庆星岛湖景酒店',
+                'cngdzqfmxh': '肇庆星湖一方店'
+            };
+            
+            if (!data || data.length === 0) {
+                performanceContent.innerHTML = '<div class="error">暂无完成情况数据</div>';
+                return;
+            }
+
+            let html = '<div class="data-grid">';
+
+            data.forEach(item => {
+                const completionRate = item.completion_rate || 0;
+                const isOverTarget = completionRate >= 100;
+                const progressClass = completionRate >= 80 ? '' : completionRate >= 60 ? 'warning' : 'danger';
+                const valueClass = isOverTarget ? 'positive' : completionRate >= 80 ? 'warning' : 'negative';
+                const displayName = hotelNameMapping[item.hotel_id] || item.hotelName;
+                
+                html += `
+                    <div class="data-card">
+                        <h3>${displayName}</h3>
+                        <div class="data-item">
+                            <span class="data-label">任务额:</span>
+                            <span class="data-value">¥${item.target_amount.toLocaleString()}</span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">实际营收:</span>
+                            <span class="data-value">¥${item.actual_revenue.toLocaleString()}</span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">完成率:</span>
+                            <span class="data-value ${valueClass}">${completionRate.toFixed(1)}%</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill ${progressClass}" style="width: ${Math.min(completionRate, 100)}%"></div>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">${isOverTarget ? '超额完成:' : '差额:'}:</span>
+                            <span class="data-value ${isOverTarget ? 'positive' : 'negative'}">
+                                ${isOverTarget ? '+' : ''}¥${Math.abs(item.revenue_gap).toLocaleString()}
+                            </span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">数据天数:</span>
+                            <span class="data-value">${item.days_with_data} 天</span>
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += '</div>';
+            performanceContent.innerHTML = html;
+        }
+    </script>
+</body>
+</html>

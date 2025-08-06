@@ -13,8 +13,28 @@
                 </h1>
                 <div class="btn-toolbar mb-2 mb-md-0">
                     <div class="btn-group me-2">
+                        <input type="date" id="dateSelector" class="form-control form-control-sm" 
+                               value="<%= new Date(Date.now() - 24*60*60*1000).toISOString().split('T')[0] %>"
+                               onchange="changeDate()" style="width: 140px;">
+                    </div>
+                    <div class="btn-group me-2">
                         <button type="button" class="btn btn-sm btn-outline-secondary" onclick="refreshData()">
-                            <i class="fas fa-sync-alt"></i> 刷新
+                            <i class="fas fa-sync-alt"></i> 智能同步
+                        </button>
+                    </div>
+                    <div class="btn-group me-2">
+                        <button type="button" class="btn btn-sm btn-outline-success" onclick="location.reload()" title="刷新页面查看最新数据">
+                            <i class="fas fa-redo"></i> 刷新页面
+                        </button>
+                    </div>
+                    <div class="btn-group me-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="syncData()" id="syncBtn">
+                            <i class="fas fa-download"></i> 强制同步
+                        </button>
+                    </div>
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-sm btn-outline-info" onclick="checkSyncStatus()" id="statusBtn">
+                            <i class="fas fa-info-circle"></i> 状态
                         </button>
                     </div>
                 </div>
@@ -116,6 +136,8 @@
                                             <th>已入住</th>
                                             <th>维护中</th>
                                             <th>入住率</th>
+                                            <th>昨天收入</th>
+                                            <th>月累计收入</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -140,6 +162,20 @@
                                                     <div class="progress-bar" style="width: <%= storeOccupancy %>%"></div>
                                                 </div>
                                                 <small><%= storeOccupancy %>%</small>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-info">
+                                                    ¥<%= ((store.total_revenue || 0)).toLocaleString() %>
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-success">
+                                                    ¥<%= ((store.monthly_revenue || 0)).toLocaleString() %>
+                                                </span>
+                                                <br>
+                                                <small class="text-muted">
+                                                    <%= store.monthly_days_count || 0 %>天数据
+                                                </small>
                                             </td>
                                         </tr>
                                         <% }); %>
@@ -218,22 +254,22 @@
                         <div class="card-body">
                             <div class="row">
                                 <div class="col-md-3 mb-2">
-                                    <a href="/guest-service/stores" class="btn btn-outline-primary w-100">
+                                    <a href="/guest-service/stores" class="btn btn-outline-primary btn-block">
                                         <i class="fas fa-building me-2"></i>管理门店
                                     </a>
                                 </div>
                                 <div class="col-md-3 mb-2">
-                                    <a href="/guest-service/rooms" class="btn btn-outline-success w-100">
+                                    <a href="/guest-service/rooms" class="btn btn-outline-success btn-block">
                                         <i class="fas fa-bed me-2"></i>管理房间
                                     </a>
                                 </div>
                                 <div class="col-md-3 mb-2">
-                                    <a href="/guest-service/feedback" class="btn btn-outline-warning w-100">
+                                    <a href="/guest-service/feedback" class="btn btn-outline-warning btn-block">
                                         <i class="fas fa-comments me-2"></i>查看反馈
                                     </a>
                                 </div>
                                 <div class="col-md-3 mb-2">
-                                    <button class="btn btn-outline-info w-100" onclick="generateQRCodes()">
+                                    <button class="btn btn-outline-info btn-block" onclick="generateQRCodes()">
                                         <i class="fas fa-qrcode me-2"></i>生成二维码
                                     </button>
                                 </div>
@@ -246,14 +282,315 @@
     </div>
 </div>
 
+<style>
+    .timeline {
+        position: relative;
+    }
+    
+    .timeline-item {
+        position: relative;
+        padding-left: 40px;
+        padding-bottom: 20px;
+    }
+    
+    .timeline-item:not(.timeline-item-last)::before {
+        content: '';
+        position: absolute;
+        left: 15px;
+        top: 30px;
+        bottom: -20px;
+        width: 2px;
+        background-color: #e9ecef;
+    }
+    
+    .timeline-marker {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: white;
+        border: 2px solid #e9ecef;
+    }
+    
+    .timeline-content {
+        background-color: #f8f9fa;
+        padding: 12px;
+        border-radius: 8px;
+        border-left: 3px solid #667eea;
+    }
+    
+    .btn-block {
+        width: 100%;
+    }
+</style>
+
 <script>
-    function refreshData() {
-        location.reload();
+    async function refreshData() {
+        const refreshBtn = document.querySelector('button[onclick="refreshData()"]');
+        const selectedDate = document.getElementById('dateSelector').value;
+        
+        // 显示加载状态
+        const originalText = refreshBtn.innerHTML;
+        refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 刷新中...';
+        refreshBtn.disabled = true;
+
+        try {
+            // 如果有选择日期，先尝试同步该日期的数据
+            if (selectedDate) {
+                console.log('🔄 刷新时同步数据:', selectedDate);
+                
+                const response = await fetch('/dashboard/api/sync-data', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        date: selectedDate,
+                        force: false
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success && result.data.successCount > 0) {
+                    console.log(`✅ 刷新同步成功: ${result.data.successCount}个数据`);
+                    
+                    // 显示简短的成功提示
+                    const toast = document.createElement('div');
+                    toast.className = 'alert alert-success alert-dismissible fade show position-fixed';
+                    toast.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+                    toast.innerHTML = `
+                        <i class="fas fa-check-circle"></i>
+                        数据刷新成功！同步了 ${result.data.successCount} 个数据，页面将不会自动刷新
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    `;
+                    document.body.appendChild(toast);
+                    
+                    // 3秒后自动移除提示
+                    setTimeout(() => {
+                        if (toast.parentNode) {
+                            toast.parentNode.removeChild(toast);
+                        }
+                    }, 3000);
+                }
+            }
+            
+            // 不再自动刷新页面，让用户手动刷新或查看最新数据
+            console.log('数据刷新完成，请手动刷新页面查看最新数据');
+            
+        } catch (error) {
+            console.error('刷新时同步数据失败:', error);
+            
+            // 显示错误提示，但不自动刷新页面
+            const toast = document.createElement('div');
+            toast.className = 'alert alert-warning alert-dismissible fade show position-fixed';
+            toast.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+            toast.innerHTML = `
+                <i class="fas fa-exclamation-triangle"></i>
+                数据同步失败，请稍后重试
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                if (toast.parentNode) {
+                    toast.parentNode.removeChild(toast);
+                }
+            }, 5000);
+        } finally {
+            // 恢复按钮状态
+            refreshBtn.innerHTML = originalText;
+            refreshBtn.disabled = false;
+        }
     }
     
     function generateQRCodes() {
         window.location.href = '/guest-service/rooms?generate_qr=1';
     }
+
+    // 日期选择变化时重新加载页面
+    function changeDate() {
+        const selectedDate = document.getElementById('dateSelector').value;
+        if (selectedDate) {
+            const url = new URL(window.location);
+            url.searchParams.set('date', selectedDate);
+            window.location.href = url.toString();
+        }
+    }
+
+    // 同步指定日期的数据
+    async function syncData(force = false) {
+        const selectedDate = document.getElementById('dateSelector').value;
+        const syncBtn = document.getElementById('syncBtn');
+        
+        if (!selectedDate) {
+            alert('请选择要同步的日期');
+            return;
+        }
+
+        // 显示加载状态
+        const originalText = syncBtn.innerHTML;
+        syncBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 同步中...';
+        syncBtn.disabled = true;
+
+        try {
+            const response = await fetch('/dashboard/api/sync-data', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    date: selectedDate,
+                    force: force
+                })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                // 显示成功消息
+                const message = `数据同步完成！\\n` +
+                              `日期: ${result.data.date}\\n` +
+                              `成功: ${result.data.successCount}个\\n` +
+                              `失败: ${result.data.errorCount}个\\n` +
+                              `模式: ${result.data.syncMode === 'force' ? '强制同步' : '智能同步'}\\n\\n` +
+                              `页面不会自动刷新，如需查看最新数据请手动刷新页面`;
+                
+                alert(message);
+                
+                // 不再自动刷新页面，让用户决定是否需要刷新
+            } else {
+                alert(`数据同步失败: ${result.message}`);
+            }
+
+        } catch (error) {
+            console.error('同步数据时发生错误:', error);
+            alert('同步数据时发生网络错误，请稍后重试');
+        } finally {
+            // 恢复按钮状态
+            syncBtn.innerHTML = originalText;
+            syncBtn.disabled = false;
+        }
+    }
+
+    // 检查数据同步状态
+    async function checkSyncStatus() {
+        const selectedDate = document.getElementById('dateSelector').value;
+        const statusBtn = document.getElementById('statusBtn');
+        
+        // 显示加载状态
+        const originalText = statusBtn.innerHTML;
+        statusBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 检查中...';
+        statusBtn.disabled = true;
+
+        try {
+            const url = selectedDate ? 
+                `/dashboard/api/sync-status?date=${selectedDate}` : 
+                '/dashboard/api/sync-status?days=7';
+                
+            const response = await fetch(url);
+            const result = await response.json();
+
+            if (result.success) {
+                const data = result.data;
+                let message = `数据同步状态检查结果:\\n\\n`;
+                message += `检查时间: ${new Date(data.checkTime).toLocaleString()}\\n`;
+                message += `缺失数据总数: ${data.totalGaps}个\\n`;
+                message += `影响日期数: ${data.affectedDates}个\\n\\n`;
+
+                if (data.totalGaps === 0) {
+                    message += '✅ 数据完整，无需同步';
+                } else {
+                    message += '⚠️ 发现数据缺失:\\n';
+                    data.gapsByDate.forEach(dateGap => {
+                        message += `• ${dateGap.date}: ${dateGap.totalGaps}个缺失\\n`;
+                    });
+                    message += '\\n建议点击"同步数据"按钮进行数据补齐';
+                }
+
+                alert(message);
+            } else {
+                alert(`检查状态失败: ${result.message}`);
+            }
+
+        } catch (error) {
+            console.error('检查同步状态时发生错误:', error);
+            alert('检查同步状态时发生网络错误，请稍后重试');
+        } finally {
+            // 恢复按钮状态
+            statusBtn.innerHTML = originalText;
+            statusBtn.disabled = false;
+        }
+    }
+
+    // 页面加载时设置日期选择器的当前值
+    document.addEventListener('DOMContentLoaded', function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const dateParam = urlParams.get('date');
+        if (dateParam) {
+            document.getElementById('dateSelector').value = dateParam;
+        }
+    });
+
+    // 添加快捷键支持（已禁用自动刷新，避免意外的页面跳动）
+    document.addEventListener('keydown', function(e) {
+        // 禁用Ctrl+R自动刷新数据，避免页面自动跳动
+        if (e.ctrlKey && e.key === 'r') {
+            e.preventDefault();
+            console.log('Ctrl+R被拦截，如需刷新数据请点击页面上的刷新按钮');
+            
+            // 显示提示信息
+            const toast = document.createElement('div');
+            toast.className = 'alert alert-info alert-dismissible fade show position-fixed';
+            toast.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+            toast.innerHTML = `
+                <i class="fas fa-info-circle"></i>
+                如需刷新数据，请点击页面上的"刷新"按钮
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                if (toast.parentNode) {
+                    toast.parentNode.removeChild(toast);
+                }
+            }, 3000);
+        }
+        // Ctrl+S 同步数据（保留）
+        if (e.ctrlKey && e.key === 's') {
+            e.preventDefault();
+            syncData();
+        }
+    });
+
+    // 在页面顶部添加数据同步提示
+    function showSyncHint() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const dateParam = urlParams.get('date');
+        const today = new Date().toISOString().split('T')[0];
+        
+        if (dateParam === today) {
+            const hintDiv = document.createElement('div');
+            hintDiv.className = 'alert alert-info alert-dismissible fade show mt-2';
+            hintDiv.innerHTML = `
+                <i class="fas fa-info-circle"></i>
+                <strong>提示：</strong> 您正在查看今天的数据。如果数据不完整，请点击"同步数据"按钮获取最新数据。
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            
+            const mainContent = document.querySelector('.main-content');
+            const firstChild = mainContent.firstElementChild;
+            mainContent.insertBefore(hintDiv, firstChild.nextSibling);
+        }
+    }
+
+    // 页面加载后显示同步提示
+    document.addEventListener('DOMContentLoaded', showSyncHint);
 </script>
 
 <%- include('partials/footer') %> 

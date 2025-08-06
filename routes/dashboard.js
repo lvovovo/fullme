@@ -18,4 +18,10 @@ router.get('/api/store-overview', isAuthenticated, dashboardController.getStoreO
 // 获取热门问题 (API)
 router.get('/api/hot-issues', isAuthenticated, dashboardController.getHotIssues);
 
+// 手动同步数据 (API)
+router.post('/api/sync-data', isAuthenticated, dashboardController.syncDateData);
+
+// 获取数据同步状态 (API)
+router.get('/api/sync-status', isAuthenticated, dashboardController.getSyncStatus);
+
 module.exports = router; 

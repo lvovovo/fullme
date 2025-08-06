@@ -1,6 +1,7 @@
 const LuopanHotel = require('../models/LuopanHotel');
 const LuopanRoomStats = require('../models/LuopanRoomStats');
 const LuopanRevenueStats = require('../models/LuopanRevenueStats');
+const MonthlyTarget = require('../models/MonthlyTarget');
 const DashboardDataService = require('../services/DashboardDataService');
 
 class BusinessController {
@@ -72,17 +73,8 @@ class BusinessController {
       }
 
       console.log(`📊 获取月度任务额: ${month}`);
-
-      // 查询该月份的任务额设定
-      const { query } = require('../config/database');
-      const sql = `
-        SELECT hotel_id, target_amount, month
-        FROM luopan_monthly_targets 
-        WHERE month = ?
-        ORDER BY hotel_id
-      `;
       
-      const targets = await query(sql, [month]);
+      const targets = await MonthlyTarget.findByMonth(month);
       
       res.json({
         success: true,
@@ -95,6 +87,169 @@ class BusinessController {
       res.status(500).json({
         success: false,
         error: error.message || '获取月度任务额失败'
+      });
+    }
+  }
+
+  // 保存单个月度任务额
+  static async saveMonthlyTarget(req, res) {
+    try {
+      const { hotel_id, month, target_amount, notes } = req.body;
+      
+      if (!hotel_id || !month || target_amount === undefined) {
+        return res.status(400).json({
+          success: false,
+          error: '缺少必要参数'
+        });
+      }
+
+      const result = await MonthlyTarget.upsert({
+        hotel_id,
+        month,
+        target_amount,
+        notes,
+        created_by: req.user?.username || 'admin'
+      });
+
+      res.json({
+        success: true,
+        data: result
+      });
+
+    } catch (error) {
+      console.error('保存月度任务额失败:', error);
+      res.status(500).json({
+        success: false,
+        error: error.message || '保存失败'
+      });
+    }
+  }
+
+  // 批量保存月度任务额
+  static async batchSaveMonthlyTargets(req, res) {
+    try {
+      const { targets } = req.body;
+      
+      if (!targets || !Array.isArray(targets)) {
+        return res.status(400).json({
+          success: false,
+          error: '参数格式错误'
+        });
+      }
+
+      const results = await MonthlyTarget.batchUpsert(targets.map(t => ({
+        ...t,
+        created_by: req.user?.username || 'admin'
+      })));
+
+      const successCount = results.filter(r => r.success).length;
+      
+      res.json({
+        success: true,
+        data: results,
+        summary: {
+          total: results.length,
+          success: successCount,
+          failed: results.length - successCount
+        }
+      });
+
+    } catch (error) {
+      console.error('批量保存月度任务额失败:', error);
+      res.status(500).json({
+        success: false,
+        error: error.message || '批量保存失败'
+      });
+    }
+  }
+
+  // 获取历史数据
+  static async getHistoricalData(req, res) {
+    try {
+      const { month } = req.params;
+      
+      if (!month || !/^\d{4}-\d{2}$/.test(month)) {
+        return res.status(400).json({
+          success: false,
+          error: '无效的月份格式'
+        });
+      }
+
+      const data = await MonthlyTarget.getHistoricalData(month);
+      
+      res.json({
+        success: true,
+        data: data
+      });
+
+    } catch (error) {
+      console.error('获取历史数据失败:', error);
+      res.status(500).json({
+        success: false,
+        error: error.message || '获取历史数据失败'
+      });
+    }
+  }
+
+  // 获取任务完成情况
+  static async getPerformanceData(req, res) {
+    try {
+      const { month } = req.params;
+      
+      if (!month || !/^\d{4}-\d{2}$/.test(month)) {
+        return res.status(400).json({
+          success: false,
+          error: '无效的月份格式'
+        });
+      }
+
+      const data = await MonthlyTarget.getPerformance(month);
+      
+      res.json({
+        success: true,
+        data: data
+      });
+
+    } catch (error) {
+      console.error('获取任务完成情况失败:', error);
+      res.status(500).json({
+        success: false,
+        error: error.message || '获取完成情况失败'
+      });
+    }
+  }
+
+  // 根据系数生成新月任务额
+  static async generateByCoefficient(req, res) {
+    try {
+      const { fromMonth, toMonth, coefficient } = req.body;
+      
+      if (!fromMonth || !toMonth || !coefficient) {
+        return res.status(400).json({
+          success: false,
+          error: '缺少必要参数'
+        });
+      }
+
+      if (coefficient <= 0 || coefficient > 2) {
+        return res.status(400).json({
+          success: false,
+          error: '系数必须在0-2之间'
+        });
+      }
+
+      const results = await MonthlyTarget.generateByCoefficient(fromMonth, toMonth, coefficient);
+      
+      res.json({
+        success: true,
+        data: results
+      });
+
+    } catch (error) {
+      console.error('根据系数生成任务额失败:', error);
+      res.status(500).json({
+        success: false,
+        error: error.message || '生成失败'
       });
     }
   }

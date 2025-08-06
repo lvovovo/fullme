@@ -1,0 +1,231 @@
+<%- include('../partials/header') %>
+
+<div class="container-fluid">
+    <div class="row">
+        <%- include('../partials/sidebar') %>
+        
+        <div class="col-md-9 col-lg-10 px-4 main-content">
+            <!-- 页面标题 -->
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2">
+                    <i class="fas fa-chart-bar me-2"></i>
+                    数据分析
+                </h1>
+                <div class="btn-toolbar mb-2 mb-md-0">
+                    <div class="btn-group me-2">
+                        <% periodOptions.forEach(period => { %>
+                            <a href="/luopan/analytics?days=<%= period %>" 
+                               class="btn btn-sm btn-outline-secondary <%= days == period ? 'active' : '' %>">
+                                <%= period %>天
+                            </a>
+                        <% }); %>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 分析数据卡片 -->
+            <div class="row mb-4">
+                <% analyticsData.forEach(hotel => { %>
+                    <div class="col-lg-6 mb-4">
+                        <div class="card h-100">
+                            <div class="card-header">
+                                <h6 class="card-title mb-0">
+                                    <i class="fas fa-hotel me-2"></i>
+                                    <%= hotel.hotelName %>
+                                    <small class="text-muted">（<%= hotel.totalRooms %>间房）</small>
+                                </h6>
+                            </div>
+                            <div class="card-body">
+                                <!-- 关键指标 -->
+                                <div class="row mb-3">
+                                    <div class="col-6">
+                                        <div class="text-center">
+                                            <h5 class="text-primary mb-0"><%= hotel.avgOccupancy.toFixed(1) %>%</h5>
+                                            <small class="text-muted">平均入住率</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="text-center">
+                                            <h5 class="text-success mb-0">¥<%= hotel.totalRevenue.toLocaleString() %></h5>
+                                            <small class="text-muted">总收入</small>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 入住率趋势图容器 -->
+                                <div class="mb-3">
+                                    <h6 class="text-muted mb-2">入住率趋势 (<%= days %>天)</h6>
+                                    <canvas id="occupancyChart_<%= hotel.hotelId %>" width="400" height="200"></canvas>
+                                </div>
+
+                                <!-- 收入趋势图容器 -->
+                                <div class="mb-3">
+                                    <h6 class="text-muted mb-2">收入趋势 (<%= days %>天)</h6>
+                                    <canvas id="revenueChart_<%= hotel.hotelId %>" width="400" height="200"></canvas>
+                                </div>
+
+                                <!-- 快速操作 -->
+                                <div class="d-flex justify-content-between">
+                                    <a href="/luopan/hotel/<%= hotel.hotelId %>" class="btn btn-sm btn-outline-primary">
+                                        查看详情
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-success" onclick="downloadReport('<%= hotel.hotelId %>')">
+                                        下载报告
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                <% }); %>
+            </div>
+
+            <!-- 总体分析摘要 -->
+            <div class="row">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-chart-pie me-2"></i>
+                                总体分析摘要（<%= days %>天）
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-3 text-center">
+                                    <h4 class="text-primary">
+                                        <%= analyticsData.length %>
+                                    </h4>
+                                    <p class="text-muted mb-0">活跃酒店</p>
+                                </div>
+                                <div class="col-md-3 text-center">
+                                    <h4 class="text-success">
+                                        <%= analyticsData.length > 0 ? (analyticsData.reduce((sum, hotel) => sum + hotel.avgOccupancy, 0) / analyticsData.length).toFixed(1) : 0 %>%
+                                    </h4>
+                                    <p class="text-muted mb-0">平均入住率</p>
+                                </div>
+                                <div class="col-md-3 text-center">
+                                    <h4 class="text-info">
+                                        ¥<%= analyticsData.reduce((sum, hotel) => sum + hotel.totalRevenue, 0).toLocaleString() %>
+                                    </h4>
+                                    <p class="text-muted mb-0">总营业额</p>
+                                </div>
+                                <div class="col-md-3 text-center">
+                                    <h4 class="text-warning">
+                                        ¥<%= analyticsData.length > 0 ? Math.round(analyticsData.reduce((sum, hotel) => sum + hotel.totalRevenue, 0) / analyticsData.length).toLocaleString() : 0 %>
+                                    </h4>
+                                    <p class="text-muted mb-0">平均营业额</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Chart.js for charts -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+// 绘制图表数据
+const analyticsData = <%- JSON.stringify(analyticsData) %>;
+
+// 为每个酒店创建图表
+analyticsData.forEach(hotel => {
+    // 入住率趋势图
+    const occupancyCtx = document.getElementById(`occupancyChart_${hotel.hotelId}`);
+    if (occupancyCtx) {
+        new Chart(occupancyCtx, {
+            type: 'line',
+            data: {
+                labels: hotel.occupancyTrend.map(d => new Date(d.date).toLocaleDateString()).reverse(),
+                datasets: [{
+                    label: '入住率',
+                    data: hotel.occupancyTrend.map(d => d.occupancy_rate).reverse(),
+                    borderColor: 'rgb(54, 162, 235)',
+                    backgroundColor: 'rgba(54, 162, 235, 0.1)',
+                    tension: 0.1,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 120,
+                        ticks: {
+                            callback: function(value) {
+                                return value + '%';
+                            }
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                }
+            }
+        });
+    }
+
+    // 收入趋势图
+    const revenueCtx = document.getElementById(`revenueChart_${hotel.hotelId}`);
+    if (revenueCtx) {
+        new Chart(revenueCtx, {
+            type: 'bar',
+            data: {
+                labels: hotel.revenueTrend.map(d => new Date(d.date).toLocaleDateString()).reverse(),
+                datasets: [{
+                    label: '收入',
+                    data: hotel.revenueTrend.map(d => d.total_revenue).reverse(),
+                    backgroundColor: 'rgba(75, 192, 192, 0.6)',
+                    borderColor: 'rgb(75, 192, 192)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return '¥' + value.toLocaleString();
+                            }
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                }
+            }
+        });
+    }
+});
+
+function downloadReport(hotelId) {
+    // 实现报告下载功能
+    const hotel = analyticsData.find(h => h.hotelId === hotelId);
+    if (hotel) {
+        // 这里可以实现PDF生成或其他报告格式
+        alert(`${hotel.hotelName} 报告下载功能待实现`);
+    }
+}
+
+// 设置当前页面标识
+document.addEventListener('DOMContentLoaded', function() {
+    const currentPageElement = document.querySelector('body');
+    if (currentPageElement) {
+        currentPageElement.setAttribute('data-page', 'luopan-analytics');
+    }
+});
+</script>
+
+<%- include('../partials/footer') %>

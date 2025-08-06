@@ -227,9 +227,28 @@ const transaction = async (callback) => {
   }
 };
 
+// 获取数据库连接的函数
+const getDatabase = () => {
+  return new Promise((resolve, reject) => {
+    if (DB_TYPE === 'mysql') {
+      resolve(db);
+    } else if (db && db.isJsonFallback) {
+      resolve(db);
+    } else {
+      // SQLite
+      if (db) {
+        resolve(db);
+      } else {
+        reject(new Error('数据库连接未初始化'));
+      }
+    }
+  });
+};
+
 module.exports = {
   db,
   query,
   transaction,
+  getDatabase,
   DB_TYPE
 }; 

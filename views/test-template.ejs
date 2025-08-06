@@ -1,0 +1,14 @@
+
+<%- include('partials/header') %>
+<div class="container-fluid">
+  <div class="row">
+    <%- include('partials/sidebar') %>
+    <div class="col-md-9 col-lg-10 px-4 main-content">
+      <h1>Test Page</h1>
+      <p>Current Page: <%= currentPage %></p>
+      <p>User: <%= JSON.stringify(user) %></p>
+      <p>Is Authenticated: <%= isAuthenticated %></p>
+    </div>
+  </div>
+</div>
+<%- include('partials/footer') %>

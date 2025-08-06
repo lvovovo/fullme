@@ -1,0 +1,630 @@
+<%- include('../partials/header') %>
+
+<div class="container-fluid">
+    <div class="row">
+        <%- include('../partials/sidebar') %>
+        
+        <div class="col-md-9 col-lg-10 px-4 main-content">
+            <!-- 页面标题 -->
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2">
+                    <i class="fas fa-history me-2"></i>
+                    历史数据同步 - 罗盘系统
+                </h1>
+                <div class="btn-toolbar mb-2 mb-md-0">
+                    <div class="btn-group me-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="refreshStatistics()">
+                            <i class="fas fa-sync-alt"></i> 刷新统计
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 数据统计卡片 -->
+            <div class="row mb-4">
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="card stats-card bg-primary text-white">
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col">
+                                    <h5 class="card-title text-uppercase mb-0">房间数据</h5>
+                                    <span class="h2 font-weight-bold mb-0" id="roomStatsCount"><%= statistics.roomStatsCount || 0 %></span>
+                                    <small>条记录</small>
+                                </div>
+                                <div class="col-auto">
+                                    <i class="fas fa-bed fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="card stats-card bg-success text-white">
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col">
+                                    <h5 class="card-title text-uppercase mb-0">收入数据</h5>
+                                    <span class="h2 font-weight-bold mb-0" id="revenueStatsCount"><%= statistics.revenueStatsCount || 0 %></span>
+                                    <small>条记录</small>
+                                </div>
+                                <div class="col-auto">
+                                    <i class="fas fa-chart-line fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="card stats-card bg-info text-white">
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col">
+                                    <h5 class="card-title text-uppercase mb-0">数据日期范围</h5>
+                                    <span class="h6 font-weight-bold mb-0" id="dateRange">
+                                        <% if (statistics.dateRange.minDate && statistics.dateRange.maxDate) { %>
+                                            <%= statistics.dateRange.minDate %><br>
+                                            至 <%= statistics.dateRange.maxDate %>
+                                        <% } else { %>
+                                            暂无数据
+                                        <% } %>
+                                    </span>
+                                </div>
+                                <div class="col-auto">
+                                    <i class="fas fa-calendar-alt fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="card stats-card bg-warning text-white">
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col">
+                                    <h5 class="card-title text-uppercase mb-0">活跃酒店</h5>
+                                    <span class="h2 font-weight-bold mb-0" id="activeHotelCount"><%= statistics.activeHotelCount || 0 %></span>
+                                    <small>家酒店</small>
+                                </div>
+                                <div class="col-auto">
+                                    <i class="fas fa-hotel fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 同步控制面板 -->
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-play-circle me-2"></i>
+                                历史数据同步控制
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <form id="syncForm">
+                                <div class="row">
+                                    <div class="col-md-3">
+                                        <label for="startDate" class="form-label">开始日期</label>
+                                        <input type="date" class="form-control" id="startDate" name="startDate" required>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label for="endDate" class="form-label">结束日期</label>
+                                        <input type="date" class="form-control" id="endDate" name="endDate" required>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="hotelSelect" class="form-label">选择酒店（可选）</label>
+                                        <select class="form-select" id="hotelSelect" name="hotelIds" multiple>
+                                            <% hotels.forEach(hotel => { %>
+                                                <option value="<%= hotel.hotel_id %>"><%= hotel.hotel_name || hotel.hotel_id %></option>
+                                            <% }); %>
+                                        </select>
+                                        <small class="form-text text-muted">留空则同步所有酒店</small>
+                                    </div>
+                                    <div class="col-md-2 d-flex align-items-end">
+                                        <button type="submit" class="btn btn-primary w-100" id="startSyncBtn">
+                                            <i class="fas fa-play"></i> 开始同步
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 同步进度区域 -->
+            <div class="row mb-4" id="progressSection" style="display: none;">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-tasks me-2"></i>
+                                同步进度
+                            </h5>
+                            <button class="btn btn-sm btn-danger" id="stopSyncBtn">
+                                <i class="fas fa-stop"></i> 停止同步
+                            </button>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between">
+                                    <span>同步进度</span>
+                                    <span id="progressText">0%</span>
+                                </div>
+                                <div class="progress">
+                                    <div class="progress-bar" id="progressBar" role="progressbar" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="row text-center">
+                                <div class="col-md-3">
+                                    <strong id="totalTasks">0</strong>
+                                    <br><small class="text-muted">总任务数</small>
+                                </div>
+                                <div class="col-md-3">
+                                    <strong id="completedTasks" class="text-success">0</strong>
+                                    <br><small class="text-muted">已完成</small>
+                                </div>
+                                <div class="col-md-3">
+                                    <strong id="failedTasks" class="text-danger">0</strong>
+                                    <br><small class="text-muted">失败</small>
+                                </div>
+                                <div class="col-md-3">
+                                    <strong id="currentTask" class="text-primary">等待中...</strong>
+                                    <br><small class="text-muted">当前任务</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 同步日志 -->
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-file-alt me-2"></i>
+                                同步日志
+                            </h5>
+                            <div class="btn-group btn-group-sm">
+                                <button class="btn btn-outline-secondary" onclick="filterLogs('')">全部</button>
+                                <button class="btn btn-outline-info" onclick="filterLogs('info')">信息</button>
+                                <button class="btn btn-outline-success" onclick="filterLogs('success')">成功</button>
+                                <button class="btn btn-outline-warning" onclick="filterLogs('warning')">警告</button>
+                                <button class="btn btn-outline-danger" onclick="filterLogs('error')">错误</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="syncLogs" style="height: 300px; overflow-y: auto; background-color: #f8f9fa; padding: 10px; font-family: monospace;">
+                                <div class="text-muted">暂无日志...</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 同步历史记录 -->
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-history me-2"></i>
+                                同步历史记录
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-striped table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>数据类型</th>
+                                            <th>酒店ID</th>
+                                            <th>日期</th>
+                                            <th>同步时间</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="historyTableBody">
+                                        <% if (syncHistory && syncHistory.length > 0) { %>
+                                            <% syncHistory.forEach(record => { %>
+                                                <tr>
+                                                    <td>
+                                                        <span class="badge bg-<%= record.category === 'room' ? 'primary' : 'success' %>">
+                                                            <%= record.data_type === 'room_stats' ? '房间统计' : '收入统计' %>
+                                                        </span>
+                                                    </td>
+                                                    <td><%= record.hotel_id %></td>
+                                                    <td><%= record.date %></td>
+                                                    <td><%= new Date(record.sync_time).toLocaleString() %></td>
+                                                </tr>
+                                            <% }); %>
+                                        <% } else { %>
+                                            <tr>
+                                                <td colspan="4" class="text-center text-muted">暂无同步记录</td>
+                                            </tr>
+                                        <% } %>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 数据管理工具 -->
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-tools me-2"></i>
+                                数据管理工具
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <h6>清理历史数据</h6>
+                            <p class="text-muted">删除指定日期之前的历史数据（为安全起见，只能删除30天前的数据）</p>
+                            <div class="row">
+                                <div class="col-8">
+                                    <input type="date" class="form-control" id="cleanupDate">
+                                </div>
+                                <div class="col-4">
+                                    <button class="btn btn-warning w-100" onclick="cleanupData()">
+                                        <i class="fas fa-trash"></i> 清理
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">
+                                <i class="fas fa-flask me-2"></i>
+                                测试工具
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <h6>测试单个酒店同步</h6>
+                            <p class="text-muted">测试指定酒店某天的数据同步功能</p>
+                            <div class="row">
+                                <div class="col-4">
+                                    <select class="form-select" id="testHotelId">
+                                        <% hotels.forEach(hotel => { %>
+                                            <option value="<%= hotel.hotel_id %>"><%= hotel.hotel_name || hotel.hotel_id %></option>
+                                        <% }); %>
+                                    </select>
+                                </div>
+                                <div class="col-4">
+                                    <input type="date" class="form-control" id="testDate" value="<%= new Date().toISOString().split('T')[0] %>">
+                                </div>
+                                <div class="col-4">
+                                    <button class="btn btn-info w-100" onclick="testHotelSync()">
+                                        <i class="fas fa-play"></i> 测试
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 页面加载完成后初始化
+document.addEventListener('DOMContentLoaded', function() {
+    initializePage();
+});
+
+function initializePage() {
+    // 设置默认日期（最近30天）
+    const endDate = new Date();
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - 30);
+    
+    document.getElementById('startDate').value = startDate.toISOString().split('T')[0];
+    document.getElementById('endDate').value = endDate.toISOString().split('T')[0];
+    
+    // 启动进度监控
+    startProgressMonitoring();
+    
+    // 绑定事件
+    document.getElementById('syncForm').addEventListener('submit', startSync);
+    document.getElementById('stopSyncBtn').addEventListener('click', stopSync);
+}
+
+// 开始同步
+async function startSync(event) {
+    event.preventDefault();
+    
+    const formData = new FormData(event.target);
+    const data = {
+        startDate: formData.get('startDate'),
+        endDate: formData.get('endDate'),
+        hotelIds: formData.getAll('hotelIds')
+    };
+    
+    try {
+        const response = await fetch('/historical-sync/start', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            showProgress();
+            showAlert('success', '历史数据同步任务已启动');
+        } else {
+            showAlert('danger', result.message);
+        }
+    } catch (error) {
+        showAlert('danger', '启动同步失败: ' + error.message);
+    }
+}
+
+// 停止同步
+async function stopSync() {
+    try {
+        const response = await fetch('/historical-sync/stop', {
+            method: 'POST'
+        });
+        
+        const result = await response.json();
+        showAlert('warning', result.message);
+    } catch (error) {
+        showAlert('danger', '停止同步失败: ' + error.message);
+    }
+}
+
+// 显示进度区域
+function showProgress() {
+    document.getElementById('progressSection').style.display = 'block';
+}
+
+// 隐藏进度区域
+function hideProgress() {
+    document.getElementById('progressSection').style.display = 'none';
+}
+
+// 启动进度监控
+function startProgressMonitoring() {
+    setInterval(async () => {
+        try {
+            const response = await fetch('/historical-sync/progress');
+            const result = await response.json();
+            
+            if (result.success) {
+                updateProgress(result.progress);
+                updateLogs();
+            }
+        } catch (error) {
+            console.error('获取进度失败:', error);
+        }
+    }, 2000);
+}
+
+// 更新进度显示
+function updateProgress(progress) {
+    const percentage = progress.percentage || 0;
+    
+    document.getElementById('progressText').textContent = percentage + '%';
+    document.getElementById('progressBar').style.width = percentage + '%';
+    document.getElementById('totalTasks').textContent = progress.total || 0;
+    document.getElementById('completedTasks').textContent = progress.completed || 0;
+    document.getElementById('failedTasks').textContent = progress.failed || 0;
+    
+    const currentTask = progress.currentHotel && progress.currentDate ? 
+        `${progress.currentHotel} - ${progress.currentDate}` : '等待中...';
+    document.getElementById('currentTask').textContent = currentTask;
+    
+    // 根据状态控制进度区域显示
+    if (progress.status === 'running') {
+        showProgress();
+    } else if (progress.status === 'completed' || progress.status === 'error' || progress.status === 'stopped') {
+        // 延迟5秒后隐藏进度区域
+        setTimeout(hideProgress, 5000);
+    }
+}
+
+// 更新日志显示
+async function updateLogs() {
+    try {
+        const response = await fetch('/historical-sync/logs');
+        const result = await response.json();
+        
+        if (result.success && result.data.logs) {
+            const logsContainer = document.getElementById('syncLogs');
+            const logs = result.data.logs;
+            
+            if (logs.length > 0) {
+                logsContainer.innerHTML = logs.map(log => {
+                    const time = new Date(log.time).toLocaleTimeString();
+                    const levelClass = {
+                        'error': 'text-danger',
+                        'warning': 'text-warning',
+                        'success': 'text-success',
+                        'info': 'text-info'
+                    }[log.level] || 'text-muted';
+                    
+                    return `<div class="${levelClass}">[${time}] ${log.message}</div>`;
+                }).join('');
+                
+                // 自动滚动到底部
+                logsContainer.scrollTop = logsContainer.scrollHeight;
+            } else {
+                logsContainer.innerHTML = '<div class="text-muted">暂无日志...</div>';
+            }
+        }
+    } catch (error) {
+        console.error('获取日志失败:', error);
+    }
+}
+
+// 过滤日志
+async function filterLogs(level) {
+    try {
+        const url = level ? `/historical-sync/logs?level=${level}` : '/historical-sync/logs';
+        const response = await fetch(url);
+        const result = await response.json();
+        
+        if (result.success && result.data.logs) {
+            const logsContainer = document.getElementById('syncLogs');
+            const logs = result.data.logs;
+            
+            if (logs.length > 0) {
+                logsContainer.innerHTML = logs.map(log => {
+                    const time = new Date(log.time).toLocaleTimeString();
+                    const levelClass = {
+                        'error': 'text-danger',
+                        'warning': 'text-warning',
+                        'success': 'text-success',
+                        'info': 'text-info'
+                    }[log.level] || 'text-muted';
+                    
+                    return `<div class="${levelClass}">[${time}] ${log.message}</div>`;
+                }).join('');
+            } else {
+                logsContainer.innerHTML = '<div class="text-muted">暂无此类型日志...</div>';
+            }
+        }
+    } catch (error) {
+        console.error('过滤日志失败:', error);
+    }
+}
+
+// 刷新统计信息
+async function refreshStatistics() {
+    try {
+        const response = await fetch('/historical-sync/statistics');
+        const result = await response.json();
+        
+        if (result.success) {
+            const stats = result.data;
+            document.getElementById('roomStatsCount').textContent = stats.roomStatsCount || 0;
+            document.getElementById('revenueStatsCount').textContent = stats.revenueStatsCount || 0;
+            document.getElementById('activeHotelCount').textContent = stats.activeHotelCount || 0;
+            
+            if (stats.dateRange.minDate && stats.dateRange.maxDate) {
+                document.getElementById('dateRange').innerHTML = 
+                    `${stats.dateRange.minDate}<br>至 ${stats.dateRange.maxDate}`;
+            } else {
+                document.getElementById('dateRange').textContent = '暂无数据';
+            }
+            
+            showAlert('success', '统计信息已刷新');
+        }
+    } catch (error) {
+        showAlert('danger', '刷新统计失败: ' + error.message);
+    }
+}
+
+// 清理历史数据
+async function cleanupData() {
+    const beforeDate = document.getElementById('cleanupDate').value;
+    
+    if (!beforeDate) {
+        showAlert('warning', '请选择清理截止日期');
+        return;
+    }
+    
+    if (!confirm('确定要清理历史数据吗？此操作不可恢复！')) {
+        return;
+    }
+    
+    try {
+        const response = await fetch('/historical-sync/cleanup', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ beforeDate })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            showAlert('success', result.message);
+            refreshStatistics();
+        } else {
+            showAlert('danger', result.message);
+        }
+    } catch (error) {
+        showAlert('danger', '清理数据失败: ' + error.message);
+    }
+}
+
+// 测试酒店同步
+async function testHotelSync() {
+    const hotelId = document.getElementById('testHotelId').value;
+    const date = document.getElementById('testDate').value;
+    
+    if (!hotelId || !date) {
+        showAlert('warning', '请选择酒店和日期');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/historical-sync/test', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ hotelId, date })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            showAlert('success', result.message);
+        } else {
+            showAlert('danger', result.message);
+        }
+    } catch (error) {
+        showAlert('danger', '测试同步失败: ' + error.message);
+    }
+}
+
+// 显示提示信息
+function showAlert(type, message) {
+    const alertHtml = `
+        <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    
+    // 在页面顶部插入提示
+    const container = document.querySelector('.main-content');
+    const firstChild = container.firstElementChild;
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = alertHtml;
+    container.insertBefore(tempDiv.firstElementChild, firstChild);
+    
+    // 5秒后自动移除
+    setTimeout(() => {
+        const alert = container.querySelector('.alert');
+        if (alert) {
+            alert.remove();
+        }
+    }, 5000);
+}
+</script>
+
+<%- include('../partials/footer') %>

@@ -1,0 +1,53 @@
+<div class="col-md-3 col-lg-2 px-0">
+    <div class="sidebar">
+        <div class="py-3">
+            <nav class="nav flex-column">
+                <!-- 罗盘系统导航 -->
+                <div class="nav-link-section">
+                    <small class="text-light opacity-75 px-3 mb-2 d-block">罗盘酒店系统</small>
+                    
+                    <a href="/luopan/hotels" class="nav-link <%= currentPage === 'luopan-hotels' ? 'active' : '' %>">
+                        <i class="fas fa-hotel"></i>
+                        酒店管理
+                    </a>
+                    
+                    <a href="/luopan/rooms" class="nav-link <%= currentPage === 'luopan-rooms' ? 'active' : '' %>">
+                        <i class="fas fa-door-open"></i>
+                        房态管理
+                    </a>
+                    
+                    <a href="/luopan/revenue" class="nav-link <%= currentPage === 'luopan-revenue' ? 'active' : '' %>">
+                        <i class="fas fa-money-bill-wave"></i>
+                        收入统计
+                    </a>
+                    
+                    <a href="/luopan/monthly-targets" class="nav-link <%= currentPage === 'luopan-targets' ? 'active' : '' %>">
+                        <i class="fas fa-target"></i>
+                        月度任务
+                    </a>
+                    
+                    
+                    <a href="/luopan/sync-test" class="nav-link">
+                        <i class="fas fa-sync"></i>
+                        同步测试
+                    </a>
+                </div>
+                
+                <!-- 快速链接 -->
+                <div class="nav-link-section mt-3">
+                    <small class="text-light opacity-75 px-3 mb-2 d-block">系统导航</small>
+                    
+                    <a href="/dashboard" class="nav-link">
+                        <i class="fas fa-home"></i>
+                        返回主系统
+                    </a>
+                    
+                    <a href="/guest-service/feedback" class="nav-link">
+                        <i class="fas fa-comments"></i>
+                        客户反馈
+                    </a>
+                </div>
+            </nav>
+        </div>
+    </div>
+</div>

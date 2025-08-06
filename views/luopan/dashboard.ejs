@@ -1,0 +1,346 @@
+<%- include('../partials/header') %>
+<!-- 强制刷新缓存 -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+
+<div class="container-fluid">
+    <div class="row">
+        <%- include('../partials/sidebar') %>
+        
+        <div class="col-md-9 col-lg-10 px-4 main-content">
+            <!-- 页面标题 -->
+            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                <h1 class="h2">
+                    <i class="fas fa-hotel me-2"></i>
+                    富米酒店运营系统 - 任务完成情况 [已删除重复内容]
+                </h1>
+                <div class="btn-toolbar mb-2 mb-md-0">
+                    <div class="btn-group me-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="refreshTaskData()">
+                            <i class="fas fa-sync-alt"></i> 刷新数据
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 任务完成情况模块 -->
+            <div class="card mb-4 task-section">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-chart-bar me-2"></i>
+                        📊 各门店经营数据任务完成情况
+                    </h5>
+                    <small>选择日期查看当天的经营数据完成情况</small>
+                </div>
+                
+                <div class="card-body">
+                    <!-- 日期控制 -->
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <div class="d-flex align-items-center gap-3">
+                                <label for="taskDateInput" class="form-label mb-0">
+                                    <i class="fas fa-calendar-alt me-1"></i>查询日期:
+                                </label>
+                                <input type="date" id="taskDateInput" class="form-control" style="width: 200px;">
+                                <button class="btn btn-primary" id="refreshTaskBtn">
+                                    <i class="fas fa-sync-alt me-1"></i>刷新数据
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 加载状态 -->
+                    <div id="taskLoading" class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="mt-2">🔄 正在加载任务完成数据...</p>
+                    </div>
+
+                    <!-- 错误状态 -->
+                    <div id="taskError" class="alert alert-danger" style="display: none;"></div>
+
+                    <!-- 数据内容区域 -->
+                    <div id="taskContent" style="display: none;">
+                        <!-- 详细表格区域 -->
+                        <div id="tableContainer"></div>
+                    </div>
+                </div>
+            </div>
+
+
+
+            <!-- 快速导航 - 修改触发重载 -->
+            <div class="row mt-4">
+                <div class="col-md-6 mb-3">
+                    <div class="card h-100">
+                        <div class="card-body text-center">
+                            <i class="fas fa-chart-bar fa-3x text-success mb-3"></i>
+                            <h5 class="card-title">数据分析</h5>
+                            <p class="card-text">深入分析趋势和业绩表现</p>
+                            <a href="/luopan/analytics" class="btn btn-success">进入数据分析</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 页面加载完成后初始化
+document.addEventListener('DOMContentLoaded', function() {
+    initializePage();
+    
+    // 标记当前页面用于导航高亮
+    const currentPageElement = document.querySelector('body');
+    if (currentPageElement) {
+        currentPageElement.setAttribute('data-page', 'luopan-dashboard');
+    }
+});
+
+function initializePage() {
+    // 设置默认日期为昨天
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const dateString = yesterday.toISOString().split('T')[0];
+    document.getElementById('taskDateInput').value = dateString;
+
+    // 加载任务完成数据
+    loadTaskData();
+    
+    // 绑定事件
+    document.getElementById('taskDateInput').addEventListener('change', loadTaskData);
+    document.getElementById('refreshTaskBtn').addEventListener('click', loadTaskData);
+}
+
+// 加载任务完成数据 - 使用业绩汇总API
+async function loadTaskData() {
+    const dateInput = document.getElementById('taskDateInput');
+    const selectedDate = dateInput.value;
+
+    if (!selectedDate) {
+        alert('请选择查询日期');
+        return;
+    }
+
+    console.log(`📊 加载业绩数据: ${selectedDate}`);
+
+    const loadingEl = document.getElementById('taskLoading');
+    const errorEl = document.getElementById('taskError');
+    const contentEl = document.getElementById('taskContent');
+
+    loadingEl.style.display = 'block';
+    errorEl.style.display = 'none';
+    contentEl.style.display = 'none';
+
+    try {
+        // 添加时间戳防止缓存
+        const timestamp = new Date().getTime();
+        
+        // 同时获取业绩数据和月任务数据
+        const performanceResponse = fetch(`/api/performance/summary?date=${selectedDate}&_t=${timestamp}`, {
+            cache: 'no-cache',
+            headers: {
+                'Cache-Control': 'no-cache',
+                'Pragma': 'no-cache'
+            }
+        });
+        
+        // 获取当前月份的任务额设定
+        const currentDate = new Date(selectedDate);
+        const currentMonth = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
+        console.log(`📊 获取月任务额: ${currentMonth}`);
+        const targetsResponse = fetch(`/api/monthly-targets/${currentMonth}?_t=${timestamp}`, {
+            cache: 'no-cache'
+        });
+        
+        // 等待两个请求完成
+        const [perfResult, targetsResult] = await Promise.all([performanceResponse, targetsResponse]);
+        
+        if (!perfResult.ok) {
+            throw new Error(`HTTP ${perfResult.status}: ${perfResult.statusText}`);
+        }
+        
+        const performanceData = await perfResult.json();
+        let monthlyTargets = {};
+        
+        // 获取月任务数据（如果存在的话）
+        if (targetsResult.ok) {
+            const targetsData = await targetsResult.json();
+            if (targetsData.success && targetsData.data) {
+                targetsData.data.forEach(target => {
+                    monthlyTargets[target.hotel_id] = target.target_amount;
+                });
+                console.log(`📊 成功加载${currentMonth}月任务额 (${targetsData.data.length}个酒店):`, monthlyTargets);
+            } else {
+                console.log(`⚠️ ${currentMonth}月任务额API返回格式异常:`, targetsData);
+            }
+        } else {
+            console.log(`⚠️ 未找到${currentMonth}月任务额设定 (HTTP ${targetsResult.status})，将使用默认值`);
+        }
+        
+        console.log('📊 业绩数据响应:', performanceData);
+
+        if (performanceData.success) {
+            // 将月任务额数据合并到酒店数据中
+            if (performanceData.data.hotels) {
+                performanceData.data.hotels.forEach(hotel => {
+                    const targetAmount = monthlyTargets[hotel.hotelId] || 0;
+                    hotel.monthlyTarget = targetAmount;
+                    if (targetAmount > 0) {
+                        console.log(`✅ 酒店 ${hotel.hotelName} 的${currentMonth}月任务额: ¥${targetAmount.toLocaleString()}`);
+                    }
+                });
+            }
+            
+            renderTaskData(performanceData.data, selectedDate);
+            loadingEl.style.display = 'none';
+            contentEl.style.display = 'block';
+        } else {
+            throw new Error(performanceData.error || '获取数据失败');
+        }
+
+    } catch (error) {
+        console.error('❌ 加载业绩数据失败:', error);
+        loadingEl.style.display = 'none';
+        errorEl.textContent = `❌ 加载数据失败: ${error.message}`;
+        errorEl.style.display = 'block';
+    }
+}
+
+// 渲染任务完成数据 - 使用业绩汇总的完整功能
+function renderTaskData(data, date) {
+    const contentEl = document.getElementById('taskContent');
+
+    if (!data.hotels || data.hotels.length === 0) {
+        contentEl.innerHTML = `
+            <div class="text-center py-4">
+                <h5>📅 ${date} 经营数据任务完成情况</h5>
+                <p class="text-muted mt-3">暂无酒店数据</p>
+            </div>
+        `;
+        return;
+    }
+
+    // 显示详细表格
+    displayHotelsTable(data.hotels, date);
+}
+
+
+// 显示任务完成情况表格（简化版）
+function displayHotelsTable(hotels, date) {
+    const tableContainer = document.getElementById('tableContainer');
+
+    if (!hotels || hotels.length === 0) {
+        tableContainer.innerHTML = '<div class="alert alert-warning">❌ 没有找到酒店数据</div>';
+        return;
+    }
+
+    // 按总房间数从大到小排序
+    const sortedHotels = [...hotels].sort((a, b) => b.roomStats.totalRooms - a.roomStats.totalRooms);
+
+    const tableHTML = `
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th style="width: 25%;">酒店名称</th>
+                        <th style="width: 15%;">昨天收入</th>
+                        <th style="width: 15%;">月任务额</th>
+                        <th style="width: 15%;">月收入进度</th>
+                        <th style="width: 15%;">时间进度</th>
+                        <th style="width: 15%;">任务差</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${sortedHotels.map(hotel => {
+                        // 动态获取月任务额
+                        const monthlyTarget = hotel.monthlyTarget || 0;
+
+                        // 计算任务差：(收入进度 - 时间进度) * 100%
+                        const currentDate = new Date(date);
+                        const currentMonth = currentDate.getMonth() + 1;
+                        const currentYear = currentDate.getFullYear();
+                        const daysInMonth = new Date(currentYear, currentMonth, 0).getDate();
+                        const daysPassed = currentDate.getDate();
+
+                        const timeProgress = daysPassed / daysInMonth;
+                        const monthlyRevenue = hotel.monthlyStats?.monthlyTotalRevenue || 0;
+                        const revenueProgress = monthlyTarget > 0 ? monthlyRevenue / monthlyTarget : 0;
+                        const taskDifference = monthlyTarget > 0 ? (revenueProgress - timeProgress) * 100 : null;
+
+                        return `
+                        <tr>
+                            <td><strong>${hotel.hotelName}</strong></td>
+                            <td class="text-info fw-bold">
+                                ¥${(hotel.revenueStats?.totalRevenue || 0).toLocaleString()}
+                            </td>
+                            <td class="text-warning fw-bold">
+                                ${monthlyTarget > 0 ? 
+                                    `¥${monthlyTarget.toLocaleString()}` : 
+                                    '<small class="text-muted">未设定</small>'
+                                }
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="progress flex-grow-1" style="height: 20px;">
+                                        <div class="progress-bar bg-primary" style="width: ${Math.min(revenueProgress * 100, 100)}%"></div>
+                                    </div>
+                                    <span class="fw-bold" style="min-width: 60px;">${(revenueProgress * 100).toFixed(1)}%</span>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="progress flex-grow-1" style="height: 20px;">
+                                        <div class="progress-bar bg-warning" style="width: ${timeProgress * 100}%"></div>
+                                    </div>
+                                    <span class="fw-bold" style="min-width: 60px;">${(timeProgress * 100).toFixed(1)}%</span>
+                                </div>
+                            </td>
+                            <td>
+                                ${taskDifference !== null ? 
+                                    `<span class="badge bg-${getTaskDifferenceClass(taskDifference)}">
+                                        ${taskDifference.toFixed(1)}%
+                                    </span>` : 
+                                    '<small class="text-muted">-</small>'
+                                }
+                            </td>
+                        </tr>
+                        `;
+                    }).join('')}
+                </tbody>
+            </table>
+        </div>
+    `;
+
+    tableContainer.innerHTML = tableHTML;
+}
+
+// 获取入住率样式类
+function getOccupancyClass(rate) {
+    if (rate >= 80) return 'success';
+    if (rate >= 60) return 'warning';
+    return 'danger';
+}
+
+// 获取任务差样式类
+function getTaskDifferenceClass(difference) {
+    if (difference >= 10) return 'info'; // 超额完成
+    if (difference >= 0) return 'success'; // 正常完成
+    if (difference >= -10) return 'warning'; // 轻微落后
+    return 'danger'; // 严重落后
+}
+
+// 刷新数据函数
+function refreshTaskData() {
+    loadTaskData();
+}
+
+function refreshData() {
+    refreshTaskData();
+}
+</script>
+
+<%- include('../partials/footer') %>

@@ -1,0 +1,760 @@
+<%- include('../partials/header') %>
+
+<style>
+    /* 月度任务管理页面样式 */
+    .main-content {
+        padding: 20px;
+    }
+
+    .performance-container {
+        max-width: 1400px;
+        margin: 0 auto;
+    }
+
+    .page-header {
+        background: white;
+        border-radius: 15px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        margin-bottom: 20px;
+        padding: 20px;
+        border: none;
+    }
+
+    .page-header h1 {
+        color: #2c3e50;
+        margin-bottom: 10px;
+        font-size: 1.75rem;
+        font-weight: 600;
+    }
+
+    .page-header p {
+        color: #6c757d;
+        margin: 0;
+    }
+
+    .controls-panel {
+        background: white;
+        border-radius: 15px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        padding: 20px;
+        margin-bottom: 20px;
+    }
+
+    .form-control, .form-select {
+        border-radius: 10px;
+        border: 2px solid #e9ecef;
+        transition: border-color 0.3s;
+    }
+
+    .form-control:focus, .form-select:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+    }
+
+    .btn-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        border-radius: 10px;
+        transition: all 0.3s;
+        padding: 6px 12px;
+        font-size: 0.9rem;
+    }
+
+    .btn-primary:hover {
+        background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+        transform: translateY(-2px);
+    }
+
+    .btn-success {
+        background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+        border: none;
+        border-radius: 10px;
+        transition: all 0.3s;
+        padding: 6px 12px;
+        font-size: 0.9rem;
+    }
+
+    .btn-success:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(76, 175, 80, 0.3);
+    }
+
+    .btn-warning {
+        background: linear-gradient(135deg, #ffa726 0%, #ff9800 100%);
+        border: none;
+        border-radius: 10px;
+        transition: all 0.3s;
+        padding: 6px 12px;
+        font-size: 0.9rem;
+        color: white;
+    }
+
+    .btn-warning:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(255, 167, 38, 0.3);
+        color: white;
+    }
+
+    .btn-info {
+        background: linear-gradient(135deg, #00bcd4 0%, #0097a7 100%);
+        border: none;
+        border-radius: 10px;
+        transition: all 0.3s;
+        padding: 6px 12px;
+        font-size: 0.9rem;
+        color: white;
+    }
+
+    .btn-info:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0, 188, 212, 0.3);
+        color: white;
+    }
+
+    .table-container {
+        background: white;
+        border-radius: 15px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        overflow: hidden;
+        margin-bottom: 20px;
+    }
+
+    .table-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 15px 20px;
+        font-size: 1.1rem;
+        font-weight: 600;
+    }
+
+    .table {
+        margin: 0;
+    }
+
+    .table thead th {
+        background: #f8f9fa;
+        color: #495057;
+        font-weight: 600;
+        border-bottom: 2px solid #dee2e6;
+        padding: 12px;
+    }
+
+    .table tbody td {
+        vertical-align: middle;
+        padding: 12px;
+    }
+
+    .target-input {
+        width: 120px;
+        border-radius: 8px;
+        border: 2px solid #e9ecef;
+        padding: 6px 12px;
+        transition: border-color 0.3s;
+    }
+
+    .target-input:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+    }
+
+    .data-card {
+        background: white;
+        border-radius: 15px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        padding: 20px;
+        margin-bottom: 20px;
+        transition: transform 0.3s, box-shadow 0.3s;
+    }
+
+    .data-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+    }
+
+    .data-card h3 {
+        color: #2c3e50;
+        font-size: 1.25rem;
+        margin-bottom: 15px;
+        font-weight: 600;
+    }
+
+    .data-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 0;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .data-item:last-child {
+        border-bottom: none;
+    }
+
+    .data-label {
+        color: #6c757d;
+        font-size: 0.95rem;
+    }
+
+    .data-value {
+        color: #2c3e50;
+        font-weight: 600;
+        font-size: 1rem;
+    }
+
+    .data-value.positive {
+        color: #4CAF50;
+    }
+
+    .data-value.negative {
+        color: #ff6b6b;
+    }
+
+    .success-message {
+        background: rgba(76, 175, 80, 0.1);
+        color: #4CAF50;
+        padding: 15px;
+        border-radius: 12px;
+        border: 1px solid rgba(76, 175, 80, 0.3);
+        margin-bottom: 20px;
+        text-align: center;
+        display: none;
+    }
+
+    .loading {
+        text-align: center;
+        padding: 40px;
+        background: white;
+        border-radius: 15px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    .loading-spinner {
+        display: inline-block;
+        width: 30px;
+        height: 30px;
+        border: 3px solid #f3f3f3;
+        border-top: 3px solid #667eea;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 15px;
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 768px) {
+        .main-content {
+            padding: 10px;
+        }
+        
+        .controls-panel {
+            padding: 15px;
+        }
+        
+        .btn-group-custom {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .table-responsive {
+            font-size: 0.9rem;
+        }
+    }
+</style>
+
+<div class="container-fluid">
+    <div class="row">
+        <%- include('../partials/sidebar') %>
+        
+        <div class="col-md-9 col-lg-10 px-4 main-content">
+            <div class="performance-container">
+            <!-- 页面标题 -->
+            <div class="page-header">
+                <h1 class="h2">
+                    <i class="fas fa-bullseye me-2"></i>
+                    月度任务管理
+                </h1>
+                <p class="mb-0">设定和管理各门店的月度营收任务额，跟踪完成情况</p>
+            </div>
+
+            <!-- 控制面板 -->
+            <div class="controls-panel">
+                <div class="row align-items-center">
+                    <div class="col-md-3">
+                        <label for="targetMonth" class="form-label">选择月份</label>
+                        <input type="month" id="targetMonth" class="form-control" />
+                    </div>
+                    <div class="col-md-3">
+                        <label for="coefficient" class="form-label">批量调整系数</label>
+                        <div class="input-group">
+                            <input type="number" id="coefficient" class="form-control" value="1.05" step="0.01" min="0.5" max="2" />
+                            <span class="input-group-text">倍</span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label d-block">操作</label>
+                        <div class="btn-group-custom d-flex flex-nowrap gap-2">
+                            <button class="btn btn-primary" id="loadDataBtn">
+                                <i class="fas fa-sync me-1"></i>加载数据
+                            </button>
+                            <button class="btn btn-success" id="saveAllBtn">
+                                <i class="fas fa-save me-1"></i>保存所有
+                            </button>
+                            <button class="btn btn-warning" id="applyCoeffBtn">
+                                <i class="fas fa-calculator me-1"></i>应用系数
+                            </button>
+                            <button class="btn btn-info" id="historicalBtn">
+                                <i class="fas fa-history me-1"></i>历史参考
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 成功消息 -->
+            <div id="successMessage" class="success-message"></div>
+
+            <!-- 历史数据容器 -->
+            <div id="historicalContainer" style="display: none;">
+                <div class="table-container">
+                    <div class="table-header">
+                        <i class="fas fa-history me-2"></i>历史数据参考
+                    </div>
+                    <div class="p-3" id="historicalContent">
+                        <div class="loading">
+                            <div class="loading-spinner"></div>
+                            <p>正在加载历史数据...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 任务设定表格 -->
+            <div class="table-container">
+                <div class="table-header">
+                    <i class="fas fa-list me-2"></i>各门店月任务额设定
+                </div>
+                <div id="targetsContent">
+                    <div class="loading">
+                        <div class="loading-spinner"></div>
+                        <p>请选择月份以加载数据...</p>
+                    </div>
+                </div>
+            </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 页面加载时设置默认月份为下个月
+document.addEventListener('DOMContentLoaded', function() {
+    const now = new Date();
+    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const monthString = nextMonth.toISOString().slice(0, 7);
+    document.getElementById('targetMonth').value = monthString;
+    
+    // 绑定按钮事件
+    document.getElementById('loadDataBtn').addEventListener('click', loadTargetsForMonth);
+    document.getElementById('saveAllBtn').addEventListener('click', saveAllTargets);
+    document.getElementById('applyCoeffBtn').addEventListener('click', applyCoefficient);
+    document.getElementById('historicalBtn').addEventListener('click', loadHistoricalData);
+});
+
+// 酒店名称映射
+const hotelNameMapping = {
+    'cngdzhhywb': '珠海拱北海印店',
+    'cngdfsfmgj': '港珠澳未来城', 
+    'cngdzhfmjw': '鹏瑞.珠澳湾',
+    'cngdzhbthf': '华发商都店',
+    'cngdzhashz': '中山.悦珑湾店',
+    'cngdzhfmwk': '鹏瑞.高层店',
+    'cngdzhfmay': '肇庆星岛湖景酒店',
+    'cngdzqfmxh': '肇庆星湖一方店'
+};
+
+// 房间数量映射
+const roomCountMapping = {
+    'cngdzhhywb': 40,
+    'cngdfsfmgj': 88,
+    'cngdzhfmjw': 86,
+    'cngdzhbthf': 111,
+    'cngdzhashz': 51,
+    'cngdzhfmwk': 41,
+    'cngdzhfmay': 27,
+    'cngdzqfmxh': 88
+};
+
+// 加载月度任务数据
+async function loadTargetsForMonth() {
+    const monthInput = document.getElementById('targetMonth');
+    const month = monthInput.value;
+    
+    if (!month) {
+        alert('请选择月份');
+        return;
+    }
+
+    const targetsContent = document.getElementById('targetsContent');
+    targetsContent.innerHTML = `
+        <div class="loading">
+            <div class="loading-spinner"></div>
+            <p>正在加载数据...</p>
+        </div>
+    `;
+
+    try {
+        // 获取酒店列表和当前任务设定
+        const [hotelsResponse, targetsResponse] = await Promise.all([
+            fetch('/luopan/api/hotels'),
+            fetch(`/luopan/api/monthly-targets/${month}`)
+        ]);
+
+        if (!hotelsResponse.ok) {
+            throw new Error('获取酒店列表失败');
+        }
+
+        const hotelsData = await hotelsResponse.json();
+        let hotels = [];
+        if (hotelsData.success && Array.isArray(hotelsData.data)) {
+            hotels = hotelsData.data;
+        } else if (Array.isArray(hotelsData)) {
+            hotels = hotelsData;
+        }
+        
+        let currentTargets = {};
+        
+        if (targetsResponse.ok) {
+            const targetsData = await targetsResponse.json();
+            if (targetsData.success && targetsData.data) {
+                targetsData.data.forEach(target => {
+                    currentTargets[target.hotel_id] = target.target_amount;
+                });
+            }
+        }
+
+        displayTargetsTable(hotels, currentTargets, month);
+
+    } catch (error) {
+        console.error('加载数据失败:', error);
+        targetsContent.innerHTML = `<div class="alert alert-danger m-3">加载失败: ${error.message}</div>`;
+    }
+}
+
+// 显示任务设定表格
+function displayTargetsTable(hotels, currentTargets, month) {
+    const targetsContent = document.getElementById('targetsContent');
+    
+    // 排除不存在的酒店
+    const excludedHotels = ['cngdzqfmxc', 'cngdzqfmfj'];
+    
+    // 过滤并映射酒店数据
+    const filteredHotels = hotels
+        .filter(hotel => {
+            const hotelId = hotel.hotel_id || hotel.id;
+            return !excludedHotels.includes(hotelId);
+        })
+        .map(hotel => {
+            const hotelId = hotel.hotel_id || hotel.id;
+            return {
+                ...hotel,
+                id: hotelId,
+                name: hotelNameMapping[hotelId] || hotel.name || hotel.hotel_name,
+                room_count: roomCountMapping[hotelId] || hotel.total_rooms || 0
+            };
+        })
+        .sort((a, b) => b.room_count - a.room_count); // 按房间数排序
+
+    let tableHTML = `
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th><i class="fas fa-hotel me-1"></i>酒店名称</th>
+                        <th><i class="fas fa-bed me-1"></i>房间数</th>
+                        <th><i class="fas fa-money-bill me-1"></i>当前任务额</th>
+                        <th><i class="fas fa-edit me-1"></i>新任务额(万元)</th>
+                        <th><i class="fas fa-cogs me-1"></i>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+    `;
+
+    filteredHotels.forEach(hotel => {
+        const currentTarget = currentTargets[hotel.id] || 0;
+        const currentTargetInWan = currentTarget / 10000; // 转换为万元显示
+        tableHTML += `
+            <tr>
+                <td><strong>${hotel.name}</strong></td>
+                <td>${hotel.room_count} 间</td>
+                <td>
+                    ${currentTarget > 0 ? 
+                        `<span class="badge bg-info">¥${currentTarget.toLocaleString()}</span>` : 
+                        '<span class="text-muted">未设定</span>'
+                    }
+                </td>
+                <td>
+                    <input type="number" 
+                           class="form-control target-input" 
+                           id="target_${hotel.id}" 
+                           value="${currentTargetInWan}" 
+                           placeholder="输入万元" 
+                           min="0" 
+                           step="0.1">
+                </td>
+                <td>
+                    <button class="btn btn-sm btn-primary" onclick="saveTarget('${hotel.id}', '${month}')">
+                        <i class="fas fa-save"></i> 保存
+                    </button>
+                </td>
+            </tr>
+        `;
+    });
+
+    tableHTML += `
+                </tbody>
+            </table>
+        </div>
+    `;
+
+    targetsContent.innerHTML = tableHTML;
+}
+
+// 保存单个任务额
+async function saveTarget(hotelId, month) {
+    const input = document.getElementById(`target_${hotelId}`);
+    const targetAmountInWan = parseFloat(input.value) || 0;
+    const targetAmount = targetAmountInWan * 10000; // 转换为元
+
+    try {
+        const response = await fetch('/luopan/api/monthly-targets', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                hotel_id: hotelId,
+                month: month,
+                target_amount: targetAmount
+            })
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            showSuccessMessage('任务额保存成功!');
+            loadTargetsForMonth(); // 重新加载数据
+        } else {
+            throw new Error(result.error || '保存失败');
+        }
+
+    } catch (error) {
+        console.error('保存失败:', error);
+        alert(`保存失败: ${error.message}`);
+    }
+}
+
+// 批量保存所有任务额
+async function saveAllTargets() {
+    const monthInput = document.getElementById('targetMonth');
+    const month = monthInput.value;
+    
+    if (!month) {
+        alert('请先选择月份');
+        return;
+    }
+
+    // 收集所有输入的任务额
+    const targets = [];
+    const inputs = document.querySelectorAll('.target-input');
+    
+    inputs.forEach(input => {
+        const hotelId = input.id.replace('target_', '');
+        const targetAmountInWan = parseFloat(input.value) || 0;
+        
+        if (targetAmountInWan > 0) {
+            targets.push({
+                hotel_id: hotelId,
+                month: month,
+                target_amount: targetAmountInWan * 10000
+            });
+        }
+    });
+
+    if (targets.length === 0) {
+        alert('请至少设定一个酒店的任务额');
+        return;
+    }
+
+    try {
+        const response = await fetch('/luopan/api/monthly-targets/batch', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ targets })
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            showSuccessMessage(`成功保存 ${targets.length} 个酒店的任务额!`);
+            loadTargetsForMonth();
+        } else {
+            throw new Error(result.error || '批量保存失败');
+        }
+
+    } catch (error) {
+        console.error('批量保存失败:', error);
+        alert(`批量保存失败: ${error.message}`);
+    }
+}
+
+// 应用系数
+function applyCoefficient() {
+    const coefficient = parseFloat(document.getElementById('coefficient').value) || 1;
+    
+    if (coefficient <= 0 || coefficient > 2) {
+        alert('系数必须在0-2之间');
+        return;
+    }
+    
+    const inputs = document.querySelectorAll('.target-input');
+    inputs.forEach(input => {
+        const currentValue = parseFloat(input.value) || 0;
+        if (currentValue > 0) {
+            input.value = (currentValue * coefficient).toFixed(1);
+        }
+    });
+    
+    showSuccessMessage(`已应用 ${coefficient} 倍系数调整`);
+}
+
+// 加载历史数据
+async function loadHistoricalData() {
+    const monthInput = document.getElementById('targetMonth');
+    const month = monthInput.value;
+    
+    if (!month) {
+        alert('请先选择月份');
+        return;
+    }
+
+    const historicalContainer = document.getElementById('historicalContainer');
+    const historicalContent = document.getElementById('historicalContent');
+    
+    historicalContainer.style.display = 'block';
+    historicalContent.innerHTML = `
+        <div class="loading">
+            <div class="loading-spinner"></div>
+            <p>正在加载历史数据...</p>
+        </div>
+    `;
+
+    try {
+        const response = await fetch(`/luopan/api/monthly-targets/historical/${month}`);
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || '获取历史数据失败');
+        }
+
+        displayHistoricalData(result.data, month);
+
+    } catch (error) {
+        console.error('加载历史数据失败:', error);
+        historicalContent.innerHTML = `<div class="alert alert-danger">加载失败: ${error.message}</div>`;
+    }
+}
+
+// 显示历史数据
+function displayHistoricalData(data, month) {
+    const historicalContent = document.getElementById('historicalContent');
+    
+    if (!data || Object.keys(data).length === 0) {
+        historicalContent.innerHTML = '<div class="alert alert-warning">暂无历史数据</div>';
+        return;
+    }
+
+    let html = '<div class="row">';
+
+    Object.entries(data).forEach(([hotelId, info]) => {
+        const suggestedTarget = calculateSuggestedTarget(info);
+        
+        html += `
+            <div class="col-md-6 col-lg-4">
+                <div class="data-card">
+                    <h3>${info.hotelName}</h3>
+                    <div class="data-item">
+                        <span class="data-label">房间数:</span>
+                        <span class="data-value">${info.totalRooms} 间</span>
+                    </div>
+                    <div class="data-item">
+                        <span class="data-label">上月营收:</span>
+                        <span class="data-value">¥${info.lastMonthRevenue.toLocaleString()}</span>
+                    </div>
+                    <div class="data-item">
+                        <span class="data-label">去年同期:</span>
+                        <span class="data-value">¥${info.sameMonthLastYear.toLocaleString()}</span>
+                    </div>
+                    <div class="data-item">
+                        <span class="data-label">建议任务额:</span>
+                        <span class="data-value positive">¥${suggestedTarget.toLocaleString()}</span>
+                    </div>
+                    <button class="btn btn-sm btn-warning mt-2" 
+                            onclick="applySuggestion('${hotelId}', ${suggestedTarget})">
+                        <i class="fas fa-lightbulb"></i> 应用建议
+                    </button>
+                </div>
+            </div>
+        `;
+    });
+
+    html += '</div>';
+    historicalContent.innerHTML = html;
+}
+
+// 计算建议任务额
+function calculateSuggestedTarget(info) {
+    const lastMonth = info.lastMonthRevenue || 0;
+    const lastYear = info.sameMonthLastYear || 0;
+    
+    // 优先使用去年同期数据，增长8%
+    if (lastYear > 0) {
+        return Math.round(lastYear * 1.08);
+    }
+    
+    // 其次使用上月数据，增长5%
+    if (lastMonth > 0) {
+        return Math.round(lastMonth * 1.05);
+    }
+    
+    // 基于房间数估算
+    return info.totalRooms * 30000;
+}
+
+// 应用建议值
+function applySuggestion(hotelId, amount) {
+    const input = document.getElementById(`target_${hotelId}`);
+    if (input) {
+        input.value = (amount / 10000).toFixed(1); // 转换为万元
+        showSuccessMessage(`已应用建议任务额: ¥${amount.toLocaleString()}`);
+    }
+}
+
+// 显示成功消息
+function showSuccessMessage(message) {
+    const successDiv = document.getElementById('successMessage');
+    successDiv.textContent = message;
+    successDiv.style.display = 'block';
+    
+    setTimeout(() => {
+        successDiv.style.display = 'none';
+    }, 3000);
+}
+</script>
+
+<%- include('../partials/footer') %>

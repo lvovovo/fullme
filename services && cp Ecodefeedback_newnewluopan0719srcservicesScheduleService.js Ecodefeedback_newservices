@@ -1,0 +1,260 @@
+/**
+ * 任务执行通知服务
+ * 支持控制台、邮件、企业微信等多种通知方式
+ */
+
+const WechatWorkService = require('./WechatWorkService');
+
+class NotificationService {
+    constructor() {
+        this.notificationMethods = {
+            console: true,     // 控制台通知（默认开启）
+            email: false,      // 邮件通知（需要配置）
+            webhook: false,    // Webhook通知（需要配置）
+            wechatWork: true   // 企业微信通知（默认开启，如果配置了的话）
+        };
+        
+        this.config = {
+            email: {
+                smtp: process.env.SMTP_HOST || null,
+                user: process.env.SMTP_USER || null,
+                pass: process.env.SMTP_PASS || null,
+                to: process.env.NOTIFICATION_EMAIL || null
+            },
+            webhook: {
+                url: process.env.WEBHOOK_URL || null,
+                method: 'POST'
+            }
+        };
+        
+        // 初始化企业微信服务
+        this.wechatWorkService = new WechatWorkService();
+        
+        console.log('📢 NotificationService初始化完成');
+    }
+
+    /**
+     * 发送任务开始通知
+     */
+    async notifyTaskStart(taskName, details = {}) {
+        const message = {
+            type: 'task_start',
+            taskName: taskName,
+            time: new Date().toISOString(),
+            details: details,
+            message: `🚀 任务开始执行: ${taskName}`
+        };
+        
+        await this.sendNotification(message);
+    }
+
+    /**
+     * 发送任务成功通知
+     */
+    async notifyTaskSuccess(taskName, details = {}) {
+        const message = {
+            type: 'task_success',
+            taskName: taskName,
+            time: new Date().toISOString(),
+            details: details,
+            message: `✅ 任务执行成功: ${taskName}`
+        };
+        
+        await this.sendNotification(message);
+    }
+
+    /**
+     * 发送任务失败通知
+     */
+    async notifyTaskError(taskName, error, details = {}) {
+        const message = {
+            type: 'task_error',
+            taskName: taskName,
+            time: new Date().toISOString(),
+            error: error.message || error,
+            details: details,
+            message: `❌ 任务执行失败: ${taskName} - ${error.message || error}`
+        };
+        
+        await this.sendNotification(message);
+    }
+
+    /**
+     * 发送自定义通知
+     */
+    async notifyCustom(message, type = 'info') {
+        const notification = {
+            type: type,
+            time: new Date().toISOString(),
+            message: message
+        };
+        
+        await this.sendNotification(notification);
+    }
+
+    /**
+     * 统一发送通知
+     */
+    async sendNotification(notification) {
+        const promises = [];
+        
+        // 控制台通知
+        if (this.notificationMethods.console) {
+            promises.push(this.sendConsoleNotification(notification));
+        }
+        
+        // 邮件通知
+        if (this.notificationMethods.email && this.isEmailConfigured()) {
+            promises.push(this.sendEmailNotification(notification));
+        }
+        
+        // Webhook通知
+        if (this.notificationMethods.webhook && this.isWebhookConfigured()) {
+            promises.push(this.sendWebhookNotification(notification));
+        }
+
+        // 企业微信通知
+        if (this.notificationMethods.wechatWork && this.wechatWorkService.isEnabled) {
+            promises.push(this.sendWechatWorkNotification(notification));
+        }
+        
+        // 执行所有通知
+        await Promise.allSettled(promises);
+    }
+
+    /**
+     * 控制台通知
+     */
+    async sendConsoleNotification(notification) {
+        try {
+            const timestamp = new Date(notification.time).toLocaleString('zh-CN');
+            let icon = '📢';
+            
+            switch (notification.type) {
+                case 'task_start':
+                    icon = '🚀';
+                    break;
+                case 'task_success':
+                    icon = '✅';
+                    break;
+                case 'task_error':
+                    icon = '❌';
+                    break;
+            }
+            
+            console.log(`${icon} [${timestamp}] ${notification.message}`);
+            
+            if (notification.details && Object.keys(notification.details).length > 0) {
+                console.log('📊 详细信息:', notification.details);
+            }
+            
+            if (notification.error) {
+                console.error('🔍 错误详情:', notification.error);
+            }
+            
+        } catch (error) {
+            console.error('控制台通知发送失败:', error.message);
+        }
+    }
+
+    /**
+     * 邮件通知（需要nodemailer）
+     */
+    async sendEmailNotification(notification) {
+        try {
+            // 这里可以集成邮件发送功能
+            // 例如使用nodemailer
+            console.log('📧 邮件通知功能待实现:', notification.message);
+        } catch (error) {
+            console.error('邮件通知发送失败:', error.message);
+        }
+    }
+
+    /**
+     * Webhook通知
+     */
+    async sendWebhookNotification(notification) {
+        try {
+            // 这里可以发送HTTP请求到指定的webhook
+            console.log('🔗 Webhook通知功能待实现:', notification.message);
+        } catch (error) {
+            console.error('Webhook通知发送失败:', error.message);
+        }
+    }
+
+    /**
+     * 企业微信通知
+     */
+    async sendWechatWorkNotification(notification) {
+        try {
+            const status = notification.type.replace('task_', '');
+            await this.wechatWorkService.sendTaskNotification(
+                notification.taskName || '系统通知',
+                status,
+                notification.details || {}
+            );
+        } catch (error) {
+            console.error('企业微信通知发送失败:', error.message);
+        }
+    }
+
+    /**
+     * 检查邮件配置
+     */
+    isEmailConfigured() {
+        return this.config.email.smtp && 
+               this.config.email.user && 
+               this.config.email.pass && 
+               this.config.email.to;
+    }
+
+    /**
+     * 检查Webhook配置
+     */
+    isWebhookConfigured() {
+        return this.config.webhook.url;
+    }
+
+    /**
+     * 启用/禁用通知方法
+     */
+    setNotificationMethod(method, enabled) {
+        if (this.notificationMethods.hasOwnProperty(method)) {
+            this.notificationMethods[method] = enabled;
+            console.log(`📢 ${method}通知已${enabled ? '启用' : '禁用'}`);
+        }
+    }
+
+    /**
+     * 发送每日数据报告
+     */
+    async sendDailyReport(reportData, apiService = null) {
+        if (this.notificationMethods.wechatWork && this.wechatWorkService.isEnabled) {
+            try {
+                // 使用分店发送模式，包含动态数据
+                await this.wechatWorkService.sendDailyReportByHotel(reportData, apiService);
+                console.log('✅ 每日数据报告推送成功');
+            } catch (error) {
+                console.error('❌ 每日数据报告推送失败:', error.message);
+            }
+        } else {
+            console.log('⚠️ 企业微信未配置，跳过每日报告推送');
+        }
+    }
+
+    /**
+     * 获取通知状态
+     */
+    getStatus() {
+        return {
+            methods: this.notificationMethods,
+            config: {
+                email: this.isEmailConfigured(),
+                webhook: this.isWebhookConfigured(),
+                wechatWork: this.wechatWorkService.getStatus()
+            }
+        };
+    }
+}
+
+module.exports = NotificationService;

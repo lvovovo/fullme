@@ -203,8 +203,8 @@ class DashboardDataService {
                         THEN (COALESCE(mrs.total_revenue, 0) / mt.target_amount * 100)
                         ELSE 0 
                     END as completion_rate
-                FROM monthly_targets mt
-                LEFT JOIN monthly_revenue_stats mrs ON mt.hotel_id = mrs.hotel_id 
+                FROM luopan_monthly_targets mt
+                LEFT JOIN luopan_monthly_revenue_stats mrs ON mt.hotel_id = mrs.hotel_id 
                     AND mrs.year = ? AND mrs.month = ?
                 WHERE mt.month = ?
                 AND mt.hotel_id NOT IN (${this.excludedHotels.map(() => '?').join(',')})
@@ -358,11 +358,14 @@ class DashboardDataService {
     }
 
     /**
-     * 获取业绩汇总数据 - 专门为业务页面提供
+     * 获取业绩汇总数据 - 专门为业务页面提供，支持自动同步
      */
     async getPerformanceSummary(date) {
         try {
             console.log(`📊 获取业绩汇总数据: ${date}`);
+
+            // 🔥 新增：自动同步检查
+            await this.ensureDataAvailable(date);
 
             // 获取基础数据
             const dashboardResult = await this.getDashboardData(date);
@@ -371,6 +374,27 @@ class DashboardDataService {
             }
 
             const dashboardData = dashboardResult.data;
+            
+            // 获取月度任务额数据
+            const dateObj = new Date(date);
+            const month = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}`;
+            const dayOfMonth = dateObj.getDate();
+            const daysInMonth = new Date(dateObj.getFullYear(), dateObj.getMonth() + 1, 0).getDate();
+            const dateProgress = dayOfMonth / daysInMonth; // 日期进度比例
+            
+            const MonthlyTarget = require('../models/MonthlyTarget');
+            let monthlyTargets = [];
+            let targetMap = {};
+            
+            try {
+                monthlyTargets = await MonthlyTarget.findByMonth(month);
+                // 创建任务额映射
+                monthlyTargets.forEach(target => {
+                    targetMap[target.hotel_id] = target.target_amount;
+                });
+            } catch (error) {
+                console.log('获取月度任务额失败，使用默认值:', error.message);
+            }
 
             // 转换为业务页面需要的格式，添加完整空值保护
             const hotels = dashboardData.hotelPerformance.map(hotel => {
@@ -378,9 +402,31 @@ class DashboardDataService {
                 const safeHotel = hotel || {};
                 const safeMonthlyStats = safeHotel.monthlyStats || {};
                 
+                // 获取该酒店的月度任务额
+                const monthlyTarget = targetMap[safeHotel.hotelId] || 0;
+                const monthlyRevenue = parseFloat(safeMonthlyStats.monthlyTotalRevenue) || parseFloat(safeHotel.monthlyRevenue) || 0;
+                
+                // 计算任务差
+                // 任务差 = 实际完成率 - 时间进度
+                // 实际完成率 = 当月营收 / 月度任务额
+                // 时间进度 = 当前日期 / 月总天数
+                let taskDifference = 0;
+                let completionRate = 0;
+                let expectedProgress = dateProgress * 100; // 期望进度百分比
+                
+                if (monthlyTarget > 0) {
+                    completionRate = (monthlyRevenue / monthlyTarget) * 100;
+                    // 任务差 = 实际完成率 - 期望进度
+                    taskDifference = completionRate - expectedProgress;
+                }
+                
                 return {
                     hotelId: safeHotel.hotelId || '',
                     hotelName: safeHotel.hotelName || safeHotel.name || '未知酒店',
+                    monthlyTarget: monthlyTarget, // 月度任务额
+                    taskDifference: taskDifference, // 任务差
+                    completionRate: completionRate, // 完成率
+                    expectedProgress: expectedProgress, // 期望进度
                     roomStats: {
                         totalRooms: parseInt(safeHotel.totalRooms) || 0,
                         rentRooms: parseInt(safeHotel.rentRooms) || 0,
@@ -444,6 +490,61 @@ class DashboardDataService {
                     }
                 }
             };
+        }
+    }
+
+    /**
+     * 🔥 新增：确保指定日期的数据可用，如果不存在则自动同步
+     */
+    async ensureDataAvailable(date) {
+        try {
+            console.log(`🔍 检查日期 ${date} 的数据完整性...`);
+            
+            // 检查是否有任何数据
+            const sql = `
+                SELECT COUNT(*) as count 
+                FROM luopan_room_stats 
+                WHERE date = ? 
+                AND hotel_id NOT IN (${this.excludedHotels.map(() => '?').join(',')})
+            `;
+            
+            const params = [date, ...this.excludedHotels];
+            const rows = await query(sql, params);
+            const dataCount = rows[0]?.count || 0;
+            
+            console.log(`📊 日期 ${date} 现有数据条目数: ${dataCount}`);
+            
+            // 如果数据少于6条（通常应该有8个有效酒店），认为数据不完整，需要同步
+            if (dataCount < 6) {
+                console.log(`⚠️ 数据不完整，开始自动同步 ${date} 的数据...`);
+                
+                // 导入必要的同步服务
+                const DataSyncService = require('./DataSyncService');
+                const syncService = new DataSyncService();
+                
+                // 开始同步
+                const syncResult = await syncService.syncDataByDate(date);
+                
+                if (syncResult.success) {
+                    console.log(`✅ 自动同步完成，成功同步 ${syncResult.successCount} 个酒店的数据`);
+                } else {
+                    console.log(`⚠️ 自动同步部分失败: ${syncResult.message}`);
+                    // 即使部分失败，也继续执行，因为可能有部分数据可用
+                }
+                
+                // 同步完成后，再次检查数据
+                const newRows = await query(sql, params);
+                const newDataCount = newRows[0]?.count || 0;
+                console.log(`📊 同步后数据条目数: ${newDataCount}`);
+                
+            } else {
+                console.log(`✅ 数据完整，无需同步`);
+            }
+            
+        } catch (error) {
+            console.error(`❌ 检查数据可用性失败: ${error.message}`);
+            // 不抛出错误，让后续流程继续执行
+            console.log(`⚠️ 数据检查失败，但继续执行数据获取...`);
         }
     }
 
