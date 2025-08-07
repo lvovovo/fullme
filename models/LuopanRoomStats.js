@@ -112,11 +112,16 @@ class LuopanRoomStats {
 
   static async getOccupancyTrend(hotelId, days = 30) {
     try {
+      // 修复日期范围计算逻辑：
+      // 问题：原来使用 date('now', '-' || ? || ' days') 会包含今天和未来日期
+      // 解决：从昨天开始往前推指定天数，只包含已生效的日期
+      // 例如：查询7天数据 = 昨天起往前7天 = 昨天、前天、大前天...共7天
       const sql = `
         SELECT date, occupancy_rate, rent_rooms, total_rooms
         FROM luopan_room_stats
         WHERE hotel_id = ?
-        AND date >= date('now', '-' || ? || ' days')
+        AND date <= date('now', '-1 day')
+        AND date >= date('now', '-1 day', '-' || (? - 1) || ' days')
         ORDER BY date DESC
         LIMIT ?
       `;

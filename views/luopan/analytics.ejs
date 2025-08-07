@@ -1,5 +1,56 @@
 <%- include('../partials/header') %>
 
+<!-- 修复页面自动下拉和过高的问题 -->
+<style>
+    /* 防止页面被拉得过长 */
+    body {
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+    
+    .main-content {
+        max-height: 100vh;
+        overflow-y: auto;
+    }
+    
+    /* 限制图表容器高度 */
+    .chart-container {
+        height: 150px;
+        max-height: 150px;
+        position: relative;
+        margin-bottom: 15px;
+        overflow: hidden;
+    }
+    
+    /* 限制Canvas高度 */
+    canvas {
+        max-height: 140px !important;
+        height: 140px !important;
+        max-width: 100% !important;
+    }
+    
+    /* 卡片最大高度限制 */
+    .analytics-card {
+        max-height: 500px;
+        overflow-y: auto;
+    }
+    
+    /* 防止内容溢出 */
+    .card-body {
+        overflow: hidden;
+    }
+    
+    /* 确保页面不会被异常拉伸 */
+    .container-fluid {
+        max-height: 100vh;
+        overflow: hidden;
+    }
+    
+    .row {
+        max-height: none;
+    }
+</style>
+
 <div class="container-fluid">
     <div class="row">
         <%- include('../partials/sidebar') %>
@@ -27,7 +78,7 @@
             <div class="row mb-4">
                 <% analyticsData.forEach(hotel => { %>
                     <div class="col-lg-6 mb-4">
-                        <div class="card h-100">
+                        <div class="card analytics-card">
                             <div class="card-header">
                                 <h6 class="card-title mb-0">
                                     <i class="fas fa-hotel me-2"></i>
@@ -55,13 +106,17 @@
                                 <!-- 入住率趋势图容器 -->
                                 <div class="mb-3">
                                     <h6 class="text-muted mb-2">入住率趋势 (<%= days %>天)</h6>
-                                    <canvas id="occupancyChart_<%= hotel.hotelId %>" width="400" height="200"></canvas>
+                                    <div class="chart-container">
+                                        <canvas id="occupancyChart_<%= hotel.hotelId %>"></canvas>
+                                    </div>
                                 </div>
 
                                 <!-- 收入趋势图容器 -->
                                 <div class="mb-3">
                                     <h6 class="text-muted mb-2">收入趋势 (<%= days %>天)</h6>
-                                    <canvas id="revenueChart_<%= hotel.hotelId %>" width="400" height="200"></canvas>
+                                    <div class="chart-container">
+                                        <canvas id="revenueChart_<%= hotel.hotelId %>"></canvas>
+                                    </div>
                                 </div>
 
                                 <!-- 快速操作 -->
@@ -225,6 +280,20 @@ document.addEventListener('DOMContentLoaded', function() {
     if (currentPageElement) {
         currentPageElement.setAttribute('data-page', 'luopan-analytics');
     }
+    
+    // 防止页面自动滚动
+    window.scrollTo(0, 0);
+    
+    // 禁用可能导致页面拉伸的行为
+    document.body.style.overflowX = 'hidden';
+    
+    // 确保所有图表容器都有正确的高度
+    const chartContainers = document.querySelectorAll('.chart-container');
+    chartContainers.forEach(container => {
+        container.style.height = '150px';
+        container.style.maxHeight = '150px';
+        container.style.overflow = 'hidden';
+    });
 });
 </script>
 

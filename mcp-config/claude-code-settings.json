@@ -1,0 +1,36 @@
+{
+  "mcpServers": {
+    "feedback-database": {
+      "command": "node",
+      "args": ["./mcp-tools/database-mcp/server.js"],
+      "cwd": "e:\\code\\feedback_new",
+      "env": {
+        "NODE_ENV": "production"
+      }
+    },
+    "feedback-wechat-api": {
+      "command": "node", 
+      "args": ["./mcp-tools/wechat-api-mcp/server.js"],
+      "cwd": "e:\\code\\feedback_new",
+      "env": {
+        "NODE_ENV": "production"
+      }
+    },
+    "feedback-file-processing": {
+      "command": "node",
+      "args": ["./mcp-tools/file-processing-mcp/server.js"],
+      "cwd": "e:\\code\\feedback_new",
+      "env": {
+        "NODE_ENV": "production"
+      }
+    },
+    "feedback-monitoring": {
+      "command": "node",
+      "args": ["./mcp-tools/monitoring-mcp/server.js"],
+      "cwd": "e:\\code\\feedback_new",
+      "env": {
+        "NODE_ENV": "production"
+      }
+    }
+  }
+}

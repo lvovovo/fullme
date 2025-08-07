@@ -130,7 +130,7 @@ class MonthlyTarget {
           COALESCE(lm.total_revenue, 0) as last_month_revenue,
           COALESCE(ly.total_revenue, 0) as same_month_last_year,
           COALESCE(AVG(rs.total_revenue), 0) as avg_daily_revenue,
-          COALESCE(AVG(CASE WHEN rs.rent_rooms > 0 THEN rs.total_revenue / rs.rent_rooms ELSE 0 END), 0) as avg_room_rate
+          COALESCE(AVG(CASE WHEN room.rent_rooms > 0 THEN rs.total_revenue / room.rent_rooms ELSE 0 END), 0) as avg_room_rate
         FROM luopan_hotels h
         LEFT JOIN (
           SELECT hotel_id, SUM(total_revenue) as total_revenue
@@ -148,7 +148,9 @@ class MonthlyTarget {
           AND rs.date >= date('now', '-30 days')
         LEFT JOIN luopan_room_stats room ON h.hotel_id = room.hotel_id 
           AND room.date = rs.date
-        GROUP BY h.hotel_id, h.hotel_name, h.total_rooms
+        WHERE h.status = 'active' AND h.hotel_id LIKE 'cng%'
+        GROUP BY h.hotel_id
+        ORDER BY h.hotel_name
       `;
       
       const data = await query(sql, [`${lastMonthStr}%`, `${lastYearStr}%`]);

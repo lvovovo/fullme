@@ -14,17 +14,13 @@ const showDashboard = async (req, res) => {
       roomStats,
       feedbackStats,
       recentFeedback,
-      luopanHotels,
-      luopanRoomStats,
-      luopanRevenueStats
+      luopanHotels
     ] = await Promise.all([
       Store.getAll(),
       Room.getStats(),
       Feedback.getStats(),
       Feedback.getRecent(5),
-      LuopanHotel.findAll(),
-      LuopanRoomStats.getLatestByHotel(),
-      LuopanRevenueStats.getLatestByHotel()
+      LuopanHotel.findAll()
     ]);
 
     // 获取显示日期 - 支持查询参数指定日期，默认显示昨天的数据
@@ -47,6 +43,12 @@ const showDashboard = async (req, res) => {
     const monthStart = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-01`;
     
     console.log(`📊 Dashboard数据范围: 目标日期 ${targetDate}, 月度范围: ${monthStart} 到 ${targetDate}`);
+
+    // 获取目标日期的罗盘数据
+    const [luopanRoomStats, luopanRevenueStats] = await Promise.all([
+      LuopanRoomStats.findByDate(targetDate),
+      LuopanRevenueStats.findByDate(targetDate)
+    ]);
     
     // 智能数据同步：检查数据缺失并主动同步
     const DataGapService = require('../services/DataGapService');
@@ -189,16 +191,21 @@ const showDashboard = async (req, res) => {
       const revenueData = luopanRevenueStats.find(r => r.hotel_id === hotel.hotel_id) || {};
       const monthlyData = monthlyStats.find(m => m.hotel_id === hotel.hotel_id) || {};
       
+      // 使用API返回的实际房间数，而不是数据库中的旧数据
+      const actualTotalRooms = roomData.total_rooms || hotel.total_rooms || 0;
+      const actualOccupiedRooms = roomData.rent_rooms || 0;
+      const actualAvailableRooms = actualTotalRooms - actualOccupiedRooms;
+      
       return {
         id: hotel.hotel_id,
         name: hotel.hotel_name,
-        address: `${hotel.total_rooms}间房`,
-        room_count: hotel.total_rooms,
-        available_rooms: (hotel.total_rooms || 0) - (roomData.rent_rooms || 0),
-        occupied_rooms: roomData.rent_rooms || 0,
+        address: `${actualTotalRooms}间房`,
+        room_count: actualTotalRooms,
+        available_rooms: actualAvailableRooms,
+        occupied_rooms: actualOccupiedRooms,
         maintenance_rooms: 0,
         occupancy_rate: roomData.occupancy_rate || 0,
-        total_revenue: revenueData.total_revenue || 0, // 这是昨天的收入数据
+        total_revenue: revenueData.total_revenue || 0, // 目标日期的收入数据
         // 添加月度统计数据
         monthly_revenue: monthlyData.monthly_revenue || 0,
         monthly_room_revenue: monthlyData.monthly_room_revenue || 0,
@@ -207,9 +214,9 @@ const showDashboard = async (req, res) => {
       };
     });
 
-    // 计算总的房间统计
-    const totalRooms = luopanHotels.reduce((sum, hotel) => sum + (hotel.total_rooms || 0), 0);
-    const totalOccupied = luopanRoomStats.reduce((sum, room) => sum + (room.rent_rooms || 0), 0);
+    // 计算总的房间统计 - 使用实际数据
+    const totalRooms = storesWithLuopanData.reduce((sum, store) => sum + (store.room_count || 0), 0);
+    const totalOccupied = storesWithLuopanData.reduce((sum, store) => sum + (store.occupied_rooms || 0), 0);
     const totalAvailable = totalRooms - totalOccupied;
 
     // 计算概览数据（结合本地反馈数据和罗盘房间数据）

@@ -9,13 +9,22 @@
 <style>
         /* 经营数据分析页面样式 - 统一风格 */
         .main-content {
-            padding: 20px;
+            padding: 20px 10px;
             overflow-x: hidden; /* 防止横向滚动条 */
+            flex: 1;
+            max-width: none !important;
         }
 
         .container-fluid {
             background: transparent;
             overflow-x: hidden; /* 防止横向滚动条 */
+            max-width: 100%;
+            padding: 0;
+        }
+        
+        .row {
+            margin: 0;
+            width: 100%;
         }
         
         /* 防止页面自动滚动 */
@@ -25,8 +34,9 @@
         }
 
         .performance-container {
-            max-width: 1400px;
+            max-width: 85%;
             margin: 0 auto;
+            padding: 0;
         }
 
         /* 页面标题区域 */
@@ -100,23 +110,23 @@
             transform: translateY(-2px);
         }
 
-        /* 汇总卡片样式 - 统一尺寸和加大字体 */
+        /* 汇总卡片样式 - 减小尺寸 */
         .summary-section {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 20px;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
             margin-bottom: 20px;
         }
 
         .summary-card {
             background: white;
-            border-radius: 15px;
-            padding: 30px 20px;
+            border-radius: 12px;
+            padding: 20px 15px;
             text-align: center;
             box-shadow: 0 4px 6px rgba(0,0,0,0.1);
             transition: transform 0.3s, box-shadow 0.3s;
             border: none;
-            min-height: 180px;
+            min-height: 120px;
             display: flex;
             flex-direction: column;
             justify-content: center;
@@ -129,21 +139,21 @@
         }
 
         .summary-card .icon {
-            font-size: 3rem;
-            margin-bottom: 15px;
+            font-size: 2rem;
+            margin-bottom: 10px;
             color: #667eea;
         }
 
         .summary-card .value {
-            font-size: 2.2rem;
+            font-size: 1.5rem;
             font-weight: bold;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
             color: #2c3e50;
             line-height: 1.2;
         }
 
         .summary-card .label {
-            font-size: 1.1rem;
+            font-size: 0.9rem;
             color: #6c757d;
             font-weight: 600;
         }
@@ -165,7 +175,7 @@
         .hotels-table {
             width: 100%;
             margin: 0;
-            min-width: 1000px; /* 减少最小宽度防止滚动 */
+            min-width: 1200px; /* 增加最小宽度以充分利用空间 */
             table-layout: fixed; /* 固定表格布局 */
         }
         
@@ -348,21 +358,21 @@
             }
             
             .summary-section {
-                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-                gap: 15px;
+                grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+                gap: 12px;
             }
             
             .summary-card {
-                min-height: 160px;
-                padding: 25px 15px;
+                min-height: 100px;
+                padding: 15px 12px;
             }
             
             .summary-card .value {
-                font-size: 2rem;
+                font-size: 1.3rem;
             }
             
             .summary-card .icon {
-                font-size: 2.5rem;
+                font-size: 1.8rem;
             }
 
             .controls-toolbar {
@@ -375,7 +385,7 @@
     <div class="row">
         <%- include('../partials/sidebar') %>
         
-        <div class="col-md-9 col-lg-10 px-4 main-content">
+        <div class="col-md-9 col-lg-10 main-content" style="padding-left: 10px; padding-right: 10px; max-width: calc(100vw - 250px);">
             <!-- 页面标题 -->
             <div class="page-header">
                 <h1 class="h2">

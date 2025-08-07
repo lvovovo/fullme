@@ -151,9 +151,14 @@ class LuopanController {
       }
 
       const days = parseInt(req.query.days) || 30;
-      const startDate = new Date();
-      startDate.setDate(startDate.getDate() - days);
+      // 修复日期范围计算逻辑：
+      // 问题：原来使用当前日期会包含今天的未完成数据，导致统计不准确
+      // 解决：以昨天为结束日期，从昨天往前推指定天数，只统计已生效的完整日期
+      // 例如：今天2025-08-07，查询7天 = 2025-08-06到2025-07-31，共7天完整数据
       const endDate = new Date();
+      endDate.setDate(endDate.getDate() - 1); // 昨天作为结束日期
+      const startDate = new Date(endDate);
+      startDate.setDate(startDate.getDate() - (days - 1)); // 从昨天往前推指定天数
 
       const [roomStats, revenueStats, occupancyTrend, revenueTrend] = await Promise.all([
         LuopanRoomStats.findByHotelId(hotelId, startDate.toISOString().split('T')[0], endDate.toISOString().split('T')[0]),
