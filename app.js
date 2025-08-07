@@ -38,6 +38,10 @@ const wechatUsersRouter = require('./routes/wechat-users');
 const luopanRouter = require('./routes/luopan');
 const apiRouter = require('./routes/api');
 const historicalSyncRouter = require('./routes/historical-sync');
+const searchRouter = require('./routes/search');
+
+// 引入定时任务服务
+const ScheduleService = require('./services/ScheduleService');
 
 // 创建Express应用
 const app = express();
@@ -116,6 +120,7 @@ app.use('/business', businessRouter);
 app.use('/luopan', luopanRouter);
 app.use('/api', apiRouter);
 app.use('/historical-sync', historicalSyncRouter);
+app.use('/search', searchRouter);
 app.use('/public', publicRouter);
 app.use('/wechat', wechatRouter);
 app.use('/wechat-reply', wechatReplyRouter);
@@ -168,16 +173,25 @@ app.use((err, req, res, next) => {
   }
 });
 
-// 优雅关闭处理
-process.on('SIGTERM', () => {
-  console.log('收到SIGTERM信号，正在优雅关闭...');
-  process.exit(0);
-});
+// 全局定时任务服务实例
+let globalScheduleService = null;
 
-process.on('SIGINT', () => {
-  console.log('收到SIGINT信号，正在优雅关闭...');
+// 优雅关闭处理
+const gracefulShutdown = (signal) => {
+  console.log(`收到${signal}信号，正在优雅关闭...`);
+  
+  if (globalScheduleService) {
+    console.log('正在停止定时任务服务...');
+    globalScheduleService.stop();
+    console.log('✅ 定时任务服务已停止');
+  }
+  
+  console.log('👋 服务器已关闭，再见！');
   process.exit(0);
-});
+};
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 // 启动服务器
 const ACTUAL_PORT = PORT;  // 使用环境变量配置的端口
@@ -193,6 +207,20 @@ app.listen(ACTUAL_PORT, () => {
   console.log('用户名: admin');
   console.log('密码: 123456');
   console.log('='.repeat(50));
+
+  // 启动定时任务服务
+  try {
+    globalScheduleService = new ScheduleService();
+    globalScheduleService.start();
+    console.log('✅ 定时任务服务已启动');
+    
+    // 注册全局定时任务服务实例，供其他模块使用
+    global.scheduleService = globalScheduleService;
+    
+  } catch (error) {
+    console.error('❌ 启动定时任务服务失败:', error.message);
+    console.log('⚠️ 服务器将继续运行，但定时任务功能不可用');
+  }
 });
 
 module.exports = app; 

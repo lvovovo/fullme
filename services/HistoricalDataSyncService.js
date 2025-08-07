@@ -27,6 +27,183 @@ class HistoricalDataSyncService {
     }
 
     /**
+     * 自动同步前两天的数据（仪表板增强功能）
+     * @returns {Object} 同步结果
+     */
+    async syncLastTwoDays() {
+        const today = new Date();
+        const dates = [];
+        
+        // 获取前两天的日期
+        for (let i = 1; i <= 2; i++) {
+            const date = new Date(today);
+            date.setDate(date.getDate() - i);
+            dates.push(date.toISOString().split('T')[0]);
+        }
+        
+        console.log(`🔄 开始同步前两天数据: ${dates.join(', ')}`);
+        
+        try {
+            this.progress.status = 'running';
+            this.progress.total = dates.length;
+            this.progress.completed = 0;
+            this.progress.failed = 0;
+            
+            const results = [];
+            
+            for (const date of dates) {
+                this.progress.currentDate = date;
+                console.log(`📅 同步日期: ${date}`);
+                
+                try {
+                    const result = await this.syncSingleDate(date);
+                    results.push({
+                        date,
+                        success: true,
+                        ...result
+                    });
+                    this.progress.completed++;
+                } catch (error) {
+                    console.error(`❌ 同步日期 ${date} 失败:`, error);
+                    results.push({
+                        date,
+                        success: false,
+                        error: error.message
+                    });
+                    this.progress.failed++;
+                }
+            }
+            
+            this.progress.status = 'completed';
+            
+            return {
+                success: true,
+                message: `前两天数据同步完成`,
+                syncDates: dates,
+                results: results,
+                summary: {
+                    total: dates.length,
+                    succeeded: results.filter(r => r.success).length,
+                    failed: results.filter(r => !r.success).length
+                }
+            };
+            
+        } catch (error) {
+            this.progress.status = 'error';
+            console.error('❌ 前两天数据同步失败:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * 同步单个日期的所有酒店数据
+     * @param {string} date - 日期 (YYYY-MM-DD)
+     * @returns {Object} 同步结果
+     */
+    async syncSingleDate(date) {
+        try {
+            // 获取所有活跃酒店
+            const hotels = await LuopanHotel.findAll();
+            const activeHotels = hotels.filter(hotel => 
+                hotel.status === 'active' && hotel.hotel_id.startsWith('cng')
+            );
+            
+            let syncedHotels = 0;
+            let failedHotels = 0;
+            const hotelResults = [];
+            
+            for (const hotel of activeHotels) {
+                this.progress.currentHotel = hotel.hotel_name;
+                
+                try {
+                    // 检查是否已存在该日期的数据
+                    const [existingRoomStats, existingRevenueStats] = await Promise.all([
+                        LuopanRoomStats.findByDate(date, hotel.hotel_id),
+                        LuopanRevenueStats.findByDate(date, hotel.hotel_id)
+                    ]);
+                    
+                    // 如果数据已存在，跳过
+                    if (existingRoomStats.length > 0 && existingRevenueStats.length > 0) {
+                        console.log(`⏭️ 跳过 ${hotel.hotel_name} (${date}) - 数据已存在`);
+                        hotelResults.push({
+                            hotelId: hotel.hotel_id,
+                            hotelName: hotel.hotel_name,
+                            status: 'skipped',
+                            reason: '数据已存在'
+                        });
+                        continue;
+                    }
+                    
+                    // 调用罗盘API获取数据
+                    const [roomData, revenueData] = await Promise.all([
+                        this.apiService.getRoomStatsByDate(hotel.hotel_id, date),
+                        this.apiService.getRevenueStatsByDate(hotel.hotel_id, date)
+                    ]);
+                    
+                    // 保存房间统计数据
+                    if (roomData && !existingRoomStats.length) {
+                        await LuopanRoomStats.create({
+                            hotel_id: hotel.hotel_id,
+                            date: date,
+                            total_rooms: roomData.totalRooms || 0,
+                            rent_rooms: roomData.rentRooms || 0,
+                            available_rooms: roomData.availableRooms || 0,
+                            occupancy_rate: roomData.occupancyRate || 0
+                        });
+                    }
+                    
+                    // 保存收入统计数据
+                    if (revenueData && !existingRevenueStats.length) {
+                        await LuopanRevenueStats.create({
+                            hotel_id: hotel.hotel_id,
+                            date: date,
+                            total_revenue: revenueData.totalRevenue || 0,
+                            room_revenue: revenueData.roomRevenue || 0,
+                            other_revenue: revenueData.otherRevenue || 0,
+                            average_room_rate: revenueData.averageRoomRate || 0
+                        });
+                    }
+                    
+                    syncedHotels++;
+                    hotelResults.push({
+                        hotelId: hotel.hotel_id,
+                        hotelName: hotel.hotel_name,
+                        status: 'success'
+                    });
+                    
+                    console.log(`✅ ${hotel.hotel_name} (${date}) 同步成功`);
+                    
+                } catch (hotelError) {
+                    failedHotels++;
+                    hotelResults.push({
+                        hotelId: hotel.hotel_id,
+                        hotelName: hotel.hotel_name,
+                        status: 'failed',
+                        error: hotelError.message
+                    });
+                    
+                    console.error(`❌ ${hotel.hotel_name} (${date}) 同步失败:`, hotelError.message);
+                }
+                
+                // 添加延迟避免API限制
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            
+            return {
+                date,
+                totalHotels: activeHotels.length,
+                syncedHotels,
+                failedHotels,
+                hotelResults
+            };
+            
+        } catch (error) {
+            console.error(`❌ 同步日期 ${date} 时发生错误:`, error);
+            throw error;
+        }
+    }
+
+    /**
      * 获取当前同步进度
      */
     getProgress() {

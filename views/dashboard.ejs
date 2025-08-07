@@ -40,6 +40,44 @@
                 </div>
             </div>
 
+            <!-- 全局搜索栏 -->
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="search-container">
+                        <div class="input-group search-input-group">
+                            <span class="input-group-text">
+                                <i class="fas fa-search"></i>
+                            </span>
+                            <input type="text" id="globalSearch" class="form-control" 
+                                   placeholder="搜索门店、反馈、公司等信息..." 
+                                   autocomplete="off">
+                            <button class="btn btn-outline-secondary dropdown-toggle" 
+                                    type="button" data-bs-toggle="dropdown">
+                                全部类型
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li><a class="dropdown-item" data-type="">全部类型</a></li>
+                                <li><a class="dropdown-item" data-type="companies">公司信息</a></li>
+                                <li><a class="dropdown-item" data-type="feedback">客户反馈</a></li>
+                                <li><a class="dropdown-item" data-type="stores">门店信息</a></li>
+                                <li><a class="dropdown-item" data-type="luopanHotels">酒店数据</a></li>
+                                <li><a class="dropdown-item" data-type="wechatPermissions">微信权限</a></li>
+                            </ul>
+                            <a href="/search/advanced" class="btn btn-outline-primary" title="高级搜索">
+                                <i class="fas fa-cog"></i>
+                            </a>
+                        </div>
+                        
+                        <!-- 搜索结果下拉框 -->
+                        <div id="searchResults" class="search-results-dropdown" style="display: none;">
+                            <div class="search-results-content">
+                                <!-- 动态生成搜索结果 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- 统计卡片 -->
             <div class="row mb-4">
                 <div class="col-xl-3 col-md-6 mb-4">
@@ -110,6 +148,63 @@
                 </div>
             </div>
 
+            <!-- 历史数据同步模块（仪表板增强功能） -->
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="fas fa-sync-alt me-2"></i>
+                                历史数据同步
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <p class="text-muted mb-2">自动同步前两天的数据，确保信息完整性</p>
+                                    <div class="progress mb-2" style="height: 10px;">
+                                        <div id="syncProgress" class="progress-bar progress-bar-striped" 
+                                             role="progressbar" style="width: 0%" 
+                                             aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+                                        </div>
+                                    </div>
+                                    <small id="syncStatus" class="text-muted">就绪</small>
+                                </div>
+                                <div class="col-md-4 text-end">
+                                    <button id="autoSyncBtn" class="btn btn-primary me-2" onclick="startAutoSync()">
+                                        <i class="fas fa-play"></i> 开始同步
+                                    </button>
+                                    <div class="btn-group">
+                                        <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+                                            <i class="fas fa-cog"></i> 选项
+                                        </button>
+                                        <ul class="dropdown-menu">
+                                            <li><a class="dropdown-item" href="#" onclick="showCustomSync()">
+                                                <i class="fas fa-calendar-alt me-2"></i>自定义同步
+                                            </a></li>
+                                            <li><a class="dropdown-item" href="#" onclick="checkSyncProgress()">
+                                                <i class="fas fa-info-circle me-2"></i>查看进度
+                                            </a></li>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li><a class="dropdown-item" href="/luopan/historical-sync">
+                                                <i class="fas fa-external-link-alt me-2"></i>高级同步
+                                            </a></li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- 同步结果显示区域 -->
+                            <div id="syncResults" class="mt-3" style="display: none;">
+                                <hr>
+                                <h6><i class="fas fa-chart-bar me-2"></i>同步结果</h6>
+                                <div id="syncResultsContent"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- 主要内容区域 -->
             <div class="row">
                 <!-- 门店概览 -->
@@ -134,7 +229,6 @@
                                             <th>房间数</th>
                                             <th>可用</th>
                                             <th>已入住</th>
-                                            <th>维护中</th>
                                             <th>入住率</th>
                                             <th>昨天收入</th>
                                             <th>月累计收入</th>
@@ -151,12 +245,14 @@
                                             <td><%= store.room_count || 0 %></td>
                                             <td><span class="badge bg-success"><%= store.available_rooms || 0 %></span></td>
                                             <td><span class="badge bg-danger"><%= store.occupied_rooms || 0 %></span></td>
-                                            <td><span class="badge bg-warning"><%= store.maintenance_rooms || 0 %></span></td>
                                             <td>
                                                 <% 
-                                                    const storeOccupancy = store.room_count > 0 
-                                                        ? Math.round((store.occupied_rooms / store.room_count) * 100) 
-                                                        : 0;
+                                                    // 确保入住率计算正确，不超过100%
+                                                    let storeOccupancy = 0;
+                                                    if (store.room_count > 0) {
+                                                        const occupancyRate = (store.occupied_rooms / store.room_count) * 100;
+                                                        storeOccupancy = Math.min(100, Math.round(occupancyRate));
+                                                    }
                                                 %>
                                                 <div class="progress" style="height: 8px;">
                                                     <div class="progress-bar" style="width: <%= storeOccupancy %>%"></div>
@@ -591,6 +687,261 @@
 
     // 页面加载后显示同步提示
     document.addEventListener('DOMContentLoaded', showSyncHint);
+
+    // 历史数据同步功能（仪表板增强）
+    
+    // 开始自动同步前两天数据
+    async function startAutoSync() {
+        const syncBtn = document.getElementById('autoSyncBtn');
+        const progress = document.getElementById('syncProgress');
+        const status = document.getElementById('syncStatus');
+        const results = document.getElementById('syncResults');
+        
+        // 保存原始状态
+        const originalText = syncBtn.innerHTML;
+        
+        try {
+            // 更新UI状态
+            syncBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 同步中...';
+            syncBtn.disabled = true;
+            status.textContent = '正在启动同步...';
+            progress.style.width = '10%';
+            progress.classList.add('progress-bar-animated');
+            results.style.display = 'none';
+            
+            // 发送同步请求
+            const response = await fetch('/dashboard/api/auto-sync', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                // 同步成功
+                progress.style.width = '100%';
+                progress.classList.remove('progress-bar-animated');
+                progress.classList.add('bg-success');
+                status.innerHTML = '<i class="fas fa-check-circle text-success"></i> 同步完成';
+                
+                // 显示同步结果
+                displaySyncResults(result.data);
+                
+                // 显示成功消息
+                Utils.showSuccess('前两天数据同步完成');
+                
+            } else {
+                // 同步失败
+                progress.classList.add('bg-danger');
+                status.innerHTML = '<i class="fas fa-exclamation-circle text-danger"></i> 同步失败';
+                Utils.showError(result.message || '同步失败');
+            }
+            
+        } catch (error) {
+            console.error('同步请求失败:', error);
+            progress.classList.add('bg-danger');
+            status.innerHTML = '<i class="fas fa-exclamation-circle text-danger"></i> 网络错误';
+            Utils.showError('网络错误，请稍后重试');
+            
+        } finally {
+            // 恢复按钮状态
+            setTimeout(() => {
+                syncBtn.innerHTML = originalText;
+                syncBtn.disabled = false;
+            }, 1000);
+        }
+    }
+
+    // 显示同步结果
+    function displaySyncResults(data) {
+        const results = document.getElementById('syncResults');
+        const content = document.getElementById('syncResultsContent');
+        
+        let html = '<div class="row">';
+        
+        // 总体统计
+        html += '<div class="col-md-6">';
+        html += '<div class="card bg-light">';
+        html += '<div class="card-body">';
+        html += '<h6 class="card-title"><i class="fas fa-chart-pie me-2"></i>同步统计</h6>';
+        html += `<p class="mb-1">总计: <strong>${data.summary.total}</strong> 个日期</p>`;
+        html += `<p class="mb-1 text-success">成功: <strong>${data.summary.succeeded}</strong> 个</p>`;
+        html += `<p class="mb-0 text-danger">失败: <strong>${data.summary.failed}</strong> 个</p>`;
+        html += '</div>';
+        html += '</div>';
+        html += '</div>';
+        
+        // 详细结果
+        html += '<div class="col-md-6">';
+        html += '<div class="card bg-light">';
+        html += '<div class="card-body">';
+        html += '<h6 class="card-title"><i class="fas fa-calendar-alt me-2"></i>同步日期</h6>';
+        
+        data.results.forEach(result => {
+            const icon = result.success ? 'fa-check-circle text-success' : 'fa-times-circle text-danger';
+            const stats = result.success ? `${result.syncedHotels}/${result.totalHotels} 酒店` : '失败';
+            html += `<p class="mb-1"><i class="fas ${icon} me-2"></i>${result.date}: ${stats}</p>`;
+        });
+        
+        html += '</div>';
+        html += '</div>';
+        html += '</div>';
+        html += '</div>';
+        
+        content.innerHTML = html;
+        results.style.display = 'block';
+    }
+
+    // 检查同步进度
+    async function checkSyncProgress() {
+        try {
+            const response = await fetch('/dashboard/api/sync-progress');
+            const result = await response.json();
+            
+            if (result.success) {
+                const progress = result.data;
+                let message = `同步进度状态:\\n\\n`;
+                message += `当前状态: ${getStatusText(progress.status)}\\n`;
+                message += `总进度: ${progress.completed}/${progress.total}\\n`;
+                message += `完成度: ${progress.percentage}%\\n`;
+                
+                if (progress.currentHotel) {
+                    message += `当前酒店: ${progress.currentHotel}\\n`;
+                }
+                if (progress.currentDate) {
+                    message += `当前日期: ${progress.currentDate}\\n`;
+                }
+                
+                alert(message);
+            } else {
+                Utils.showError('获取进度失败');
+            }
+            
+        } catch (error) {
+            console.error('检查进度失败:', error);
+            Utils.showError('检查进度时发生网络错误');
+        }
+    }
+
+    // 显示自定义同步对话框
+    function showCustomSync() {
+        const today = new Date();
+        const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
+        const lastWeek = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+        
+        Swal.fire({
+            title: '自定义数据同步',
+            html: `
+                <form id="customSyncForm" class="text-start">
+                    <div class="mb-3">
+                        <label for="syncStartDate" class="form-label">开始日期</label>
+                        <input type="date" class="form-control" id="syncStartDate" 
+                               value="${lastWeek.toISOString().split('T')[0]}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="syncEndDate" class="form-label">结束日期</label>
+                        <input type="date" class="form-control" id="syncEndDate" 
+                               value="${yesterday.toISOString().split('T')[0]}" required>
+                    </div>
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <small>同步指定日期范围内的所有酒店数据。请避免选择过大的日期范围以免影响系统性能。</small>
+                    </div>
+                </form>
+            `,
+            showCancelButton: true,
+            confirmButtonText: '开始同步',
+            cancelButtonText: '取消',
+            confirmButtonColor: '#667eea',
+            preConfirm: () => {
+                const startDate = document.getElementById('syncStartDate').value;
+                const endDate = document.getElementById('syncEndDate').value;
+                
+                if (!startDate || !endDate) {
+                    Swal.showValidationMessage('请选择开始和结束日期');
+                    return false;
+                }
+                
+                if (startDate > endDate) {
+                    Swal.showValidationMessage('开始日期不能晚于结束日期');
+                    return false;
+                }
+                
+                return { startDate, endDate };
+            }
+        }).then(async (result) => {
+            if (result.isConfirmed) {
+                await performCustomSync(result.value);
+            }
+        });
+    }
+
+    // 执行自定义同步
+    async function performCustomSync(params) {
+        try {
+            Swal.fire({
+                title: '数据同步中...',
+                html: '请稍候，正在同步数据...',
+                allowOutsideClick: false,
+                showConfirmButton: false,
+                willOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+            
+            const response = await fetch('/dashboard/api/custom-sync', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(params)
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                Swal.fire({
+                    icon: 'success',
+                    title: '同步成功',
+                    text: '自定义日期范围数据同步完成',
+                    timer: 3000
+                });
+                
+                // 刷新页面数据
+                setTimeout(() => {
+                    location.reload();
+                }, 3000);
+                
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: '同步失败',
+                    text: result.message || '同步过程中发生错误'
+                });
+            }
+            
+        } catch (error) {
+            console.error('自定义同步失败:', error);
+            Swal.fire({
+                icon: 'error',
+                title: '网络错误',
+                text: '请检查网络连接后重试'
+            });
+        }
+    }
+
+    // 获取状态文本
+    function getStatusText(status) {
+        const statusMap = {
+            'idle': '空闲',
+            'running': '运行中',
+            'completed': '已完成',
+            'error': '错误'
+        };
+        return statusMap[status] || status;
+    }
 </script>
 
 <%- include('partials/footer') %> 

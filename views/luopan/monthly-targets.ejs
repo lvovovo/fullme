@@ -340,7 +340,7 @@
                 <div id="targetsContent">
                     <div class="loading">
                         <div class="loading-spinner"></div>
-                        <p>请选择月份以加载数据...</p>
+                        <p>正在自动加载当月数据...</p>
                     </div>
                 </div>
             </div>
@@ -350,11 +350,12 @@
 </div>
 
 <script>
-// 页面加载时设置默认月份为下个月
+// 页面加载时设置默认月份为当前月并自动加载数据
 document.addEventListener('DOMContentLoaded', function() {
     const now = new Date();
-    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    const monthString = nextMonth.toISOString().slice(0, 7);
+    // 修改为当前月而不是下个月
+    const currentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthString = currentMonth.toISOString().slice(0, 7);
     document.getElementById('targetMonth').value = monthString;
     
     // 绑定按钮事件
@@ -362,6 +363,11 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('saveAllBtn').addEventListener('click', saveAllTargets);
     document.getElementById('applyCoeffBtn').addEventListener('click', applyCoefficient);
     document.getElementById('historicalBtn').addEventListener('click', loadHistoricalData);
+    
+    // 页面加载后自动加载当月数据
+    setTimeout(() => {
+        loadTargetsForMonth();
+    }, 100);
 });
 
 // 酒店名称映射

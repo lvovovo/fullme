@@ -4,6 +4,7 @@ const Feedback = require('../models/Feedback');
 const LuopanHotel = require('../models/LuopanHotel');
 const LuopanRoomStats = require('../models/LuopanRoomStats');
 const LuopanRevenueStats = require('../models/LuopanRevenueStats');
+const HistoricalDataSyncService = require('../services/HistoricalDataSyncService');
 
 // 显示仪表板
 const showDashboard = async (req, res) => {
@@ -193,8 +194,16 @@ const showDashboard = async (req, res) => {
       
       // 使用API返回的实际房间数，而不是数据库中的旧数据
       const actualTotalRooms = roomData.total_rooms || hotel.total_rooms || 0;
-      const actualOccupiedRooms = roomData.rent_rooms || 0;
-      const actualAvailableRooms = actualTotalRooms - actualOccupiedRooms;
+      let actualOccupiedRooms = roomData.rent_rooms || 0;
+      
+      // 数据验证：确保已入住数量不超过总房间数
+      if (actualOccupiedRooms > actualTotalRooms) {
+        console.warn(`⚠️ 数据异常：${hotel.hotel_name} 已入住数量(${actualOccupiedRooms})超过总房间数(${actualTotalRooms})，将修正为总房间数`);
+        actualOccupiedRooms = actualTotalRooms;
+      }
+      
+      // 计算可用房间数，确保不为负数
+      const actualAvailableRooms = Math.max(0, actualTotalRooms - actualOccupiedRooms);
       
       return {
         id: hotel.hotel_id,
@@ -560,6 +569,98 @@ const getSyncStatus = async (req, res) => {
   }
 };
 
+// 自动同步前两天数据（仪表板增强功能）
+const autoSyncLastTwoDays = async (req, res) => {
+  try {
+    const historicalSync = new HistoricalDataSyncService();
+    
+    // 检查是否已有同步任务在运行
+    const currentProgress = historicalSync.getProgress();
+    if (currentProgress.status === 'running') {
+      return res.json({
+        success: false,
+        message: '数据同步任务正在运行中',
+        data: currentProgress
+      });
+    }
+
+    // 开始同步前两天数据
+    const result = await historicalSync.syncLastTwoDays();
+    
+    res.json({
+      success: true,
+      message: '前两天数据同步完成',
+      data: result
+    });
+
+  } catch (error) {
+    console.error('前两天数据同步失败:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || '前两天数据同步失败'
+    });
+  }
+};
+
+// 获取历史数据同步进度
+const getSyncProgress = async (req, res) => {
+  try {
+    const historicalSync = new HistoricalDataSyncService();
+    const progress = historicalSync.getProgress();
+    
+    res.json({
+      success: true,
+      data: progress
+    });
+
+  } catch (error) {
+    console.error('获取同步进度失败:', error);
+    res.status(500).json({
+      success: false,
+      message: '获取同步进度失败'
+    });
+  }
+};
+
+// 自定义日期范围同步
+const customSync = async (req, res) => {
+  try {
+    const { startDate, endDate, hotelIds } = req.body;
+    
+    if (!startDate || !endDate) {
+      return res.status(400).json({
+        success: false,
+        message: '请提供开始日期和结束日期'
+      });
+    }
+
+    // 验证日期格式
+    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+    if (!dateRegex.test(startDate) || !dateRegex.test(endDate)) {
+      return res.status(400).json({
+        success: false,
+        message: '日期格式错误，请使用 YYYY-MM-DD 格式'
+      });
+    }
+
+    const historicalSync = new HistoricalDataSyncService();
+    const result = await historicalSync.startSync(startDate, endDate, hotelIds || []);
+    
+    res.json({
+      success: true,
+      message: '自定义数据同步已启动',
+      data: result
+    });
+
+  } catch (error) {
+    console.error('自定义数据同步失败:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || '自定义数据同步失败'
+    });
+  }
+};
+
 module.exports = {
   showDashboard,
   getStats,
@@ -567,5 +668,8 @@ module.exports = {
   getStoreOverview,
   getHotIssues,
   syncDateData,
-  getSyncStatus
+  getSyncStatus,
+  autoSyncLastTwoDays,
+  getSyncProgress,
+  customSync
 }; 

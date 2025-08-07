@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> - 富米内部系统</title>
+  <link href="/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/css/fontawesome.min.css" rel="stylesheet">
+  <link href="/css/main.css" rel="stylesheet">
+  <link href="/css/search.css" rel="stylesheet">
+</head>
+<body>
+  <%- include('../partials/header') %>
+  
+  <div class="container-fluid">
+    <div class="row">
+      <!-- 侧边栏 -->
+      <div class="col-md-2">
+        <%- include('../partials/sidebar') %>
+      </div>
+      
+      <!-- 主要内容区域 -->
+      <div class="col-md-10">
+        <div class="main-content">
+          <!-- 页面标题和搜索栏 -->
+          <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="fas fa-search me-2"></i>搜索结果</h2>
+            <nav aria-label="breadcrumb">
+              <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/dashboard">首页</a></li>
+                <li class="breadcrumb-item active">搜索结果</li>
+              </ol>
+            </nav>
+          </div>
+
+          <!-- 搜索栏 -->
+          <div class="search-container mb-4">
+            <div class="input-group search-input-group">
+              <span class="input-group-text">
+                <i class="fas fa-search"></i>
+              </span>
+              <input type="text" id="globalSearch" class="form-control" 
+                     placeholder="搜索门店、反馈、公司等信息..." 
+                     value="<%= query || '' %>" 
+                     autocomplete="off">
+              <button class="btn btn-outline-secondary dropdown-toggle" 
+                      type="button" data-bs-toggle="dropdown">
+                <%= type ? (type === 'companies' ? '公司信息' : 
+                           type === 'feedback' ? '客户反馈' : 
+                           type === 'stores' ? '门店信息' : 
+                           type === 'luopanHotels' ? '酒店数据' : 
+                           type === 'wechatPermissions' ? '微信权限' : '全部类型') : '全部类型' %>
+              </button>
+              <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" data-type="" href="?q=<%= encodeURIComponent(query || '') %>">全部类型</a></li>
+                <li><a class="dropdown-item" data-type="companies" href="?q=<%= encodeURIComponent(query || '') %>&type=companies">公司信息</a></li>
+                <li><a class="dropdown-item" data-type="feedback" href="?q=<%= encodeURIComponent(query || '') %>&type=feedback">客户反馈</a></li>
+                <li><a class="dropdown-item" data-type="stores" href="?q=<%= encodeURIComponent(query || '') %>&type=stores">门店信息</a></li>
+                <li><a class="dropdown-item" data-type="luopanHotels" href="?q=<%= encodeURIComponent(query || '') %>&type=luopanHotels">酒店数据</a></li>
+                <li><a class="dropdown-item" data-type="wechatPermissions" href="?q=<%= encodeURIComponent(query || '') %>&type=wechatPermissions">微信权限</a></li>
+              </ul>
+            </div>
+            
+            <!-- 搜索结果下拉框 -->
+            <div id="searchResults" class="search-results-dropdown" style="display: none;">
+              <div class="search-results-content">
+                <!-- 动态生成搜索结果 -->
+              </div>
+            </div>
+          </div>
+
+          <!-- 搜索结果统计 -->
+          <div class="search-results-header">
+            <div class="search-results-info">
+              <% if (results && results.results && results.results.length > 0) { %>
+                <p class="mb-0">
+                  找到 <strong><%= results.totalCategories %></strong> 个类别的结果
+                  <span class="text-muted">（用时 <%= results.executionTime || 0 %>ms）</span>
+                </p>
+              <% } else { %>
+                <p class="mb-0">
+                  <% if (query) { %>
+                    没有找到与 "<%= query %>" 相关的结果
+                  <% } else { %>
+                    请输入搜索关键词
+                  <% } %>
+                </p>
+              <% } %>
+            </div>
+          </div>
+
+          <!-- 搜索结果 -->
+          <% if (results && results.results && results.results.length > 0) { %>
+            <div class="search-results-list">
+              <% results.results.forEach(function(category) { %>
+                <% if (category.results && category.results.length > 0) { %>
+                  <div class="search-category-section mb-4">
+                    <h4 class="mb-3">
+                      <i class="<%= category.icon || 'fas fa-search' %> me-2"></i>
+                      <%= category.displayName %>
+                      <span class="badge bg-secondary ms-2"><%= category.results.length %></span>
+                    </h4>
+                    
+                    <div class="row">
+                      <% category.results.forEach(function(item) { %>
+                        <div class="col-md-6 col-lg-4 mb-3">
+                          <div class="search-result-card">
+                            <div class="search-result-meta">
+                              <span class="search-result-type-badge">
+                                <%= category.displayName %>
+                              </span>
+                            </div>
+                            <h5 class="search-result-title">
+                              <a href="<%= item.link %>" class="text-decoration-none">
+                                <%- item.title.replace(new RegExp(query, 'gi'), '<mark>$&</mark>') %>
+                              </a>
+                            </h5>
+                            <p class="search-result-subtitle text-muted mb-2">
+                              <%- item.subtitle.replace(new RegExp(query, 'gi'), '<mark>$&</mark>') %>
+                            </p>
+                            <div class="search-result-actions">
+                              <a href="<%= item.link %>" class="btn btn-sm btn-outline-primary">
+                                <i class="fas fa-eye me-1"></i>查看详情
+                              </a>
+                            </div>
+                          </div>
+                        </div>
+                      <% }); %>
+                    </div>
+                  </div>
+                <% } %>
+              <% }); %>
+            </div>
+          <% } else if (query) { %>
+            <!-- 空结果状态 -->
+            <div class="search-empty-state">
+              <i class="fas fa-search-minus"></i>
+              <h4>没有找到相关结果</h4>
+              <p class="mb-3">尝试使用不同的关键词或者：</p>
+              <div class="d-flex gap-2 justify-content-center flex-wrap">
+                <a href="/search/advanced" class="btn btn-outline-primary">
+                  <i class="fas fa-cog me-1"></i>高级搜索
+                </a>
+                <a href="/dashboard" class="btn btn-outline-secondary">
+                  <i class="fas fa-home me-1"></i>返回首页
+                </a>
+              </div>
+            </div>
+          <% } else { %>
+            <!-- 搜索建议 -->
+            <div class="row">
+              <div class="col-md-8 mx-auto">
+                <div class="card">
+                  <div class="card-header">
+                    <h5 class="mb-0">
+                      <i class="fas fa-lightbulb me-2"></i>搜索建议
+                    </h5>
+                  </div>
+                  <div class="card-body">
+                    <p class="text-muted mb-3">您可以搜索以下内容：</p>
+                    <div class="row">
+                      <div class="col-md-6">
+                        <ul class="list-unstyled">
+                          <li class="mb-2">
+                            <i class="fas fa-building text-primary me-2"></i>
+                            <strong>公司信息</strong> - 公司名称、法人
+                          </li>
+                          <li class="mb-2">
+                            <i class="fas fa-comment-dots text-success me-2"></i>
+                            <strong>客户反馈</strong> - 反馈内容、房间号
+                          </li>
+                          <li class="mb-2">
+                            <i class="fas fa-store text-warning me-2"></i>
+                            <strong>门店信息</strong> - 门店名称、地址
+                          </li>
+                        </ul>
+                      </div>
+                      <div class="col-md-6">
+                        <ul class="list-unstyled">
+                          <li class="mb-2">
+                            <i class="fas fa-hotel text-info me-2"></i>
+                            <strong>酒店数据</strong> - 酒店名称、ID
+                          </li>
+                          <li class="mb-2">
+                            <i class="fab fa-weixin text-success me-2"></i>
+                            <strong>微信权限</strong> - 用户姓名、手机号
+                          </li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <%- include('../partials/footer') %>
+
+  <script src="/js/jquery.min.js"></script>
+  <script src="/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/search.js"></script>
+  <script>
+    // 初始化搜索功能
+    document.addEventListener('DOMContentLoaded', function() {
+      // 如果URL中有查询参数，自动触发搜索
+      const urlParams = new URLSearchParams(window.location.search);
+      const query = urlParams.get('q');
+      const type = urlParams.get('type');
+      
+      if (globalSearch && type) {
+        globalSearch.setSearchType(type);
+      }
+      
+      // 为搜索输入框添加回车搜索功能
+      const searchInput = document.getElementById('globalSearch');
+      if (searchInput) {
+        searchInput.addEventListener('keypress', function(e) {
+          if (e.key === 'Enter') {
+            const query = this.value.trim();
+            if (query) {
+              const type = globalSearch ? globalSearch.searchType : '';
+              window.location.href = `/search?q=${encodeURIComponent(query)}${type ? `&type=${type}` : ''}`;
+            }
+          }
+        });
+      }
+    });
+  </script>
+</body>
+</html>

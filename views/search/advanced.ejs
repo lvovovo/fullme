@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> - 富米内部系统</title>
+  <link href="/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/css/fontawesome.min.css" rel="stylesheet">
+  <link href="/css/main.css" rel="stylesheet">
+  <link href="/css/search.css" rel="stylesheet">
+</head>
+<body>
+  <%- include('../partials/header') %>
+  
+  <div class="container-fluid">
+    <div class="row">
+      <!-- 侧边栏 -->
+      <div class="col-md-2">
+        <%- include('../partials/sidebar') %>
+      </div>
+      
+      <!-- 主要内容区域 -->
+      <div class="col-md-10">
+        <div class="main-content">
+          <!-- 页面标题 -->
+          <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="fas fa-search-plus me-2"></i>高级搜索</h2>
+            <nav aria-label="breadcrumb">
+              <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/dashboard">首页</a></li>
+                <li class="breadcrumb-item"><a href="/search">搜索</a></li>
+                <li class="breadcrumb-item active">高级搜索</li>
+              </ol>
+            </nav>
+          </div>
+
+          <!-- 搜索统计 -->
+          <% if (stats) { %>
+          <div class="search-stats-card">
+            <div class="row text-center">
+              <div class="col-md-4">
+                <div class="search-stats-item">
+                  <div class="search-stats-number"><%= stats.totalSearches %></div>
+                  <div class="search-stats-label">总搜索次数</div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="search-stats-item">
+                  <div class="search-stats-number"><%= stats.uniqueQueries %></div>
+                  <div class="search-stats-label">唯一查询词</div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="search-stats-item">
+                  <div class="search-stats-number"><%= stats.avgExecutionTime %>ms</div>
+                  <div class="search-stats-label">平均响应时间</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <% } %>
+
+          <div class="row">
+            <!-- 高级搜索表单 -->
+            <div class="col-md-8">
+              <form id="advancedSearchForm" class="advanced-search-form">
+                <h4 class="mb-4">
+                  <i class="fas fa-sliders-h me-2"></i>搜索选项
+                </h4>
+
+                <!-- 关键词输入 -->
+                <div class="search-filter-group">
+                  <label for="searchQuery" class="form-label">搜索关键词</label>
+                  <div class="input-group">
+                    <span class="input-group-text">
+                      <i class="fas fa-search"></i>
+                    </span>
+                    <input type="text" id="searchQuery" name="q" class="form-control" 
+                           placeholder="输入要搜索的关键词..." required>
+                  </div>
+                  <small class="form-text text-muted">至少输入2个字符</small>
+                </div>
+
+                <!-- 搜索类型选择 -->
+                <div class="search-filter-group">
+                  <label class="form-label">搜索类型</label>
+                  <div class="search-type-buttons">
+                    <button type="button" class="search-type-button active" data-type="">
+                      <i class="fas fa-globe me-1"></i>全部类型
+                    </button>
+                    <button type="button" class="search-type-button" data-type="companies">
+                      <i class="fas fa-building me-1"></i>公司信息
+                    </button>
+                    <button type="button" class="search-type-button" data-type="feedback">
+                      <i class="fas fa-comment-dots me-1"></i>客户反馈
+                    </button>
+                    <button type="button" class="search-type-button" data-type="stores">
+                      <i class="fas fa-store me-1"></i>门店信息
+                    </button>
+                    <button type="button" class="search-type-button" data-type="luopanHotels">
+                      <i class="fas fa-hotel me-1"></i>酒店数据
+                    </button>
+                    <button type="button" class="search-type-button" data-type="wechatPermissions">
+                      <i class="fab fa-weixin me-1"></i>微信权限
+                    </button>
+                  </div>
+                  <input type="hidden" name="type" id="selectedType" value="">
+                </div>
+
+                <!-- 结果数量 -->
+                <div class="search-filter-group">
+                  <label for="resultLimit" class="form-label">结果数量</label>
+                  <select name="limit" id="resultLimit" class="form-select">
+                    <option value="10">10条结果</option>
+                    <option value="20" selected>20条结果</option>
+                    <option value="50">50条结果</option>
+                    <option value="100">100条结果</option>
+                  </select>
+                </div>
+
+                <!-- 搜索按钮 -->
+                <div class="d-flex gap-3">
+                  <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-search me-2"></i>搜索
+                  </button>
+                  <button type="reset" class="btn btn-outline-secondary">
+                    <i class="fas fa-redo me-2"></i>重置
+                  </button>
+                  <a href="/search" class="btn btn-outline-info">
+                    <i class="fas fa-arrow-left me-2"></i>返回简单搜索
+                  </a>
+                </div>
+              </form>
+            </div>
+
+            <!-- 热门搜索和搜索提示 -->
+            <div class="col-md-4">
+              <!-- 热门搜索 -->
+              <% if (popular && popular.length > 0) { %>
+              <div class="card mb-4">
+                <div class="card-header">
+                  <h5 class="mb-0">
+                    <i class="fas fa-fire text-warning me-2"></i>热门搜索
+                  </h5>
+                </div>
+                <div class="card-body">
+                  <div class="d-flex flex-wrap gap-2">
+                    <% popular.forEach(function(item) { %>
+                      <span class="badge bg-light text-dark border popular-search-tag" 
+                            style="cursor: pointer;" 
+                            onclick="setSearchQuery('<%= item.search_query %>')">
+                        <%= item.search_query %>
+                        <small class="text-muted">(<%= item.search_count %>)</small>
+                      </span>
+                    <% }); %>
+                  </div>
+                </div>
+              </div>
+              <% } %>
+
+              <!-- 搜索提示 -->
+              <div class="card">
+                <div class="card-header">
+                  <h5 class="mb-0">
+                    <i class="fas fa-lightbulb text-warning me-2"></i>搜索技巧
+                  </h5>
+                </div>
+                <div class="card-body">
+                  <div class="small">
+                    <div class="mb-3">
+                      <strong>搜索范围：</strong>
+                      <ul class="mb-2 ps-3">
+                        <li>公司信息：公司名称、法人姓名</li>
+                        <li>客户反馈：反馈内容、房间号</li>
+                        <li>门店信息：门店名称、地址、联系方式</li>
+                        <li>酒店数据：酒店名称、酒店ID</li>
+                        <li>微信权限：用户姓名、手机号</li>
+                      </ul>
+                    </div>
+                    
+                    <div class="mb-3">
+                      <strong>搜索建议：</strong>
+                      <ul class="mb-2 ps-3">
+                        <li>使用关键词而不是完整句子</li>
+                        <li>尝试不同的关键词组合</li>
+                        <li>选择特定的搜索类型提高精准度</li>
+                      </ul>
+                    </div>
+
+                    <div class="text-muted">
+                      <i class="fas fa-info-circle me-1"></i>
+                      搜索功能会自动记录查询历史，用于优化搜索体验
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <%- include('../partials/footer') %>
+
+  <script src="/js/jquery.min.js"></script>
+  <script src="/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/search.js"></script>
+  <script>
+    // 高级搜索页面交互
+    document.addEventListener('DOMContentLoaded', function() {
+      let selectedSearchType = '';
+
+      // 搜索类型按钮切换
+      const typeButtons = document.querySelectorAll('.search-type-button');
+      typeButtons.forEach(button => {
+        button.addEventListener('click', function() {
+          // 移除其他按钮的active状态
+          typeButtons.forEach(btn => btn.classList.remove('active'));
+          // 添加当前按钮的active状态
+          this.classList.add('active');
+          
+          // 更新选中的搜索类型
+          selectedSearchType = this.getAttribute('data-type');
+          document.getElementById('selectedType').value = selectedSearchType;
+        });
+      });
+
+      // 表单提交处理
+      const form = document.getElementById('advancedSearchForm');
+      form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(form);
+        const query = formData.get('q');
+        const type = formData.get('type');
+        const limit = formData.get('limit');
+        
+        if (!query || query.trim().length < 2) {
+          alert('请输入至少2个字符的搜索关键词');
+          return;
+        }
+        
+        // 构建搜索URL
+        let searchUrl = `/search?q=${encodeURIComponent(query.trim())}`;
+        if (type) {
+          searchUrl += `&type=${type}`;
+        }
+        if (limit && limit !== '20') {
+          searchUrl += `&limit=${limit}`;
+        }
+        
+        // 跳转到搜索结果页面
+        window.location.href = searchUrl;
+      });
+
+      // 表单重置处理
+      form.addEventListener('reset', function() {
+        setTimeout(() => {
+          // 重置搜索类型按钮
+          typeButtons.forEach(btn => btn.classList.remove('active'));
+          typeButtons[0].classList.add('active'); // 激活"全部类型"
+          selectedSearchType = '';
+          document.getElementById('selectedType').value = '';
+        }, 10);
+      });
+
+      // 自动聚焦到搜索框
+      document.getElementById('searchQuery').focus();
+    });
+
+    // 设置搜索查询（供热门搜索使用）
+    function setSearchQuery(query) {
+      document.getElementById('searchQuery').value = query;
+      document.getElementById('searchQuery').focus();
+    }
+  </script>
+</body>
+</html>
