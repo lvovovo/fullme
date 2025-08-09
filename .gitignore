@@ -177,4 +177,6 @@ sessions/
 
 # 批处理文件
 *.bat
-claude-helper.bat 
+claude-helper.bat *.tar.gz
+*.zip
+*.7z
