@@ -6,6 +6,33 @@ const LuopanRoomStats = require('../models/LuopanRoomStats');
 const LuopanRevenueStats = require('../models/LuopanRevenueStats');
 const HistoricalDataSyncService = require('../services/HistoricalDataSyncService');
 
+// 简单的内存缓存，用于实时API数据
+const realtimeDataCache = new Map();
+const CACHE_DURATION = 5 * 60 * 1000; // 5分钟缓存
+
+// 缓存键生成函数
+function getCacheKey(hotelId, date, type) {
+  return `${hotelId}_${date}_${type}`;
+}
+
+// 检查缓存是否有效
+function isCacheValid(cacheEntry) {
+  return cacheEntry && (Date.now() - cacheEntry.timestamp < CACHE_DURATION);
+}
+
+// 清理过期缓存
+function cleanupExpiredCache() {
+  const now = Date.now();
+  for (const [key, entry] of realtimeDataCache.entries()) {
+    if (now - entry.timestamp >= CACHE_DURATION) {
+      realtimeDataCache.delete(key);
+    }
+  }
+}
+
+// 定期清理过期缓存（每10分钟）
+setInterval(cleanupExpiredCache, 10 * 60 * 1000);
+
 // 显示仪表板
 const showDashboard = async (req, res) => {
   try {
@@ -45,11 +72,101 @@ const showDashboard = async (req, res) => {
     
     console.log(`📊 Dashboard数据范围: 目标日期 ${targetDate}, 月度范围: ${monthStart} 到 ${targetDate}`);
 
-    // 获取目标日期的罗盘数据
-    const [luopanRoomStats, luopanRevenueStats] = await Promise.all([
-      LuopanRoomStats.findByDate(targetDate),
-      LuopanRevenueStats.findByDate(targetDate)
-    ]);
+    // 使用实时API调用获取当前罗盘数据
+    console.log(`🔄 使用实时API获取门店数据...`);
+    const LuopanAPIService = require('../services/LuopanAPIService');
+    const apiService = new LuopanAPIService();
+    
+    // 获取实时的罗盘数据，而不是从数据库获取
+    let luopanRoomStats = [];
+    let luopanRevenueStats = [];
+    
+    try {
+      // 并行获取所有酒店的实时数据（带缓存）
+      const hotelDataPromises = luopanHotels.map(async (hotel) => {
+        try {
+          // 检查缓存
+          const roomCacheKey = getCacheKey(hotel.hotel_id, targetDate, 'room');
+          const revenueCacheKey = getCacheKey(hotel.hotel_id, targetDate, 'revenue');
+          
+          const roomCache = realtimeDataCache.get(roomCacheKey);
+          const revenueCache = realtimeDataCache.get(revenueCacheKey);
+          
+          let roomData, revenueData;
+          
+          // 使用缓存或调用API
+          if (isCacheValid(roomCache) && isCacheValid(revenueCache)) {
+            console.log(`📋 使用缓存数据: ${hotel.hotel_name}`);
+            roomData = roomCache.data;
+            revenueData = revenueCache.data;
+          } else {
+            console.log(`🔄 获取实时数据: ${hotel.hotel_name}`);
+            [roomData, revenueData] = await Promise.all([
+              apiService.getHotelDailyRoomRent(hotel.hotel_id, targetDate),
+              apiService.getHotelDailyRevenue(hotel.hotel_id, targetDate)
+            ]);
+            
+            // 缓存结果
+            if (roomData && !roomData.error) {
+              realtimeDataCache.set(roomCacheKey, {
+                data: roomData,
+                timestamp: Date.now()
+              });
+            }
+            
+            if (revenueData && !revenueData.error) {
+              realtimeDataCache.set(revenueCacheKey, {
+                data: revenueData,
+                timestamp: Date.now()
+              });
+            }
+          }
+          
+          // 格式化为与数据库模式一致的结构
+          const roomStats = roomData && !roomData.error ? {
+            hotel_id: hotel.hotel_id,
+            date: targetDate,
+            total_rooms: roomData.total_room || 0,
+            rent_rooms: roomData.rent_room || 0,
+            occupancy_rate: roomData.rent_ratio || 0
+          } : null;
+          
+          const revenueStats = revenueData && !revenueData.error ? {
+            hotel_id: hotel.hotel_id,
+            date: targetDate,
+            total_revenue: revenueData.total_revenue || 0,
+            room_fee_revenue: revenueData.room_fee_revenue || 0
+          } : null;
+          
+          return { hotel, roomStats, revenueStats };
+        } catch (error) {
+          console.warn(`⚠️ 获取${hotel.hotel_name}实时数据失败:`, error.message);
+          return { hotel, roomStats: null, revenueStats: null };
+        }
+      });
+      
+      const hotelDataResults = await Promise.all(hotelDataPromises);
+      
+      // 分离房间统计和收入统计数据
+      luopanRoomStats = hotelDataResults
+        .filter(result => result.roomStats)
+        .map(result => result.roomStats);
+      
+      luopanRevenueStats = hotelDataResults
+        .filter(result => result.revenueStats)
+        .map(result => result.revenueStats);
+      
+      console.log(`✅ 实时API获取完成: 房间统计${luopanRoomStats.length}个, 收入统计${luopanRevenueStats.length}个`);
+      
+    } catch (error) {
+      console.error('❌ 实时API获取失败，降级使用数据库数据:', error.message);
+      
+      // 降级方案：使用数据库中的历史数据
+      [luopanRoomStats, luopanRevenueStats] = await Promise.all([
+        LuopanRoomStats.findByDate(targetDate),
+        LuopanRevenueStats.findByDate(targetDate)
+      ]);
+    }
     
     // 智能数据同步：检查数据缺失并主动同步
     const DataGapService = require('../services/DataGapService');
@@ -202,16 +319,13 @@ const showDashboard = async (req, res) => {
         actualOccupiedRooms = actualTotalRooms;
       }
       
-      // 计算可用房间数，确保不为负数
-      const actualAvailableRooms = Math.max(0, actualTotalRooms - actualOccupiedRooms);
+      // 注释：不再计算可用房间数，界面将不再显示该信息
       
       return {
         id: hotel.hotel_id,
         name: hotel.hotel_name,
         address: `${actualTotalRooms}间房`,
         room_count: actualTotalRooms,
-        available_rooms: actualAvailableRooms,
-        occupied_rooms: actualOccupiedRooms,
         maintenance_rooms: 0,
         occupancy_rate: roomData.occupancy_rate || 0,
         total_revenue: revenueData.total_revenue || 0, // 目标日期的收入数据
@@ -225,26 +339,15 @@ const showDashboard = async (req, res) => {
 
     // 计算总的房间统计 - 使用实际数据
     const totalRooms = storesWithLuopanData.reduce((sum, store) => sum + (store.room_count || 0), 0);
-    const totalOccupied = storesWithLuopanData.reduce((sum, store) => sum + (store.occupied_rooms || 0), 0);
-    const totalAvailable = totalRooms - totalOccupied;
 
-    // 计算概览数据（结合本地反馈数据和罗盘房间数据）
+    // 简化的概览数据（不再需要顶部统计卡片的数据）
     const overview = {
-      totalStores: luopanHotels.length,
-      totalRooms: totalRooms,
-      availableRooms: totalAvailable,
-      occupiedRooms: totalOccupied,
-      maintenanceRooms: 0,
+      // 保留反馈相关统计，供其他组件使用
       totalFeedback: feedbackStats.total,
       pendingFeedback: feedbackStats.received,
       processingFeedback: feedbackStats.processing,
       completedFeedback: feedbackStats.completed
     };
-
-    // 计算房间占用率
-    const occupancyRate = totalRooms > 0 
-      ? Math.round((totalOccupied / totalRooms) * 100)
-      : 0;
 
     // 计算反馈处理率
     const feedbackProcessRate = feedbackStats.total > 0
@@ -261,7 +364,6 @@ const showDashboard = async (req, res) => {
       roomStats,
       feedbackStats,
       recentFeedback,
-      occupancyRate,
       feedbackProcessRate,
       currentPage: 'dashboard'
     });

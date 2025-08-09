@@ -5,6 +5,7 @@ const LuopanRoomStats = require('../models/LuopanRoomStats');
 const LuopanRevenueStats = require('../models/LuopanRevenueStats');
 const { isAuthenticated } = require('../middleware/auth');
 const LuopanController = require('../controllers/luopanController');
+const MonthlyTargetsApiController = require('../controllers/api/monthlyTargetsApiController');
 
 // 所有API路由都需要认证
 router.use(isAuthenticated);
@@ -260,5 +261,29 @@ router.delete('/monthly-targets/:hotelId/:month', async (req, res) => {
     });
   }
 });
+
+// ========================================
+// 月度任务管理增强API路由
+// ========================================
+
+// RP计算相关
+router.get('/luopan/rp/calculate', MonthlyTargetsApiController.calculateRP);
+router.get('/luopan/rp/analysis', MonthlyTargetsApiController.getRPAnalysis);
+
+// 批量补设相关
+router.get('/luopan/monthly-targets/missing', MonthlyTargetsApiController.getMissingTargets);
+router.post('/luopan/monthly-targets/batch-backfill-preview', MonthlyTargetsApiController.previewBatchBackfill);
+router.post('/luopan/monthly-targets/batch-backfill', MonthlyTargetsApiController.executeBatchBackfill);
+router.post('/luopan/monthly-targets/batch-update-rp', MonthlyTargetsApiController.batchUpdateRP);
+
+// 配置管理
+router.get('/luopan/seasonal-factors', MonthlyTargetsApiController.getSeasonalFactors);
+router.put('/luopan/seasonal-factors', MonthlyTargetsApiController.updateSeasonalFactors);
+router.get('/luopan/rp-benchmarks', MonthlyTargetsApiController.getRPBenchmarks);
+router.put('/luopan/rp-benchmarks/:category', MonthlyTargetsApiController.updateRPBenchmark);
+
+// 批量操作历史
+router.get('/luopan/batch-operations', MonthlyTargetsApiController.getBatchOperations);
+router.get('/luopan/batch-operations/:id/details', MonthlyTargetsApiController.getBatchOperationDetails);
 
 module.exports = router;

@@ -300,11 +300,11 @@ class ScheduleService {
             const sql = `
                 SELECT 
                     rs.hotel_id,
-                    h.hotel_name,
+                    lh.hotel_name,
                     rs.date,
                     rs.total_revenue
                 FROM revenue_stats rs
-                LEFT JOIN hotels h ON rs.hotel_id = h.hotel_id
+                LEFT JOIN luopan_hotels lh ON rs.hotel_id = lh.hotel_id
                 WHERE strftime('%Y', rs.date) = ? 
                 AND strftime('%m', rs.date) = ?
                 ORDER BY rs.hotel_id, rs.date

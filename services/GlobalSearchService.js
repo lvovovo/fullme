@@ -2,26 +2,26 @@ const { query } = require('../config/database');
 
 class GlobalSearchService {
   constructor() {
-    // 搜索配置
+    // 扩展搜索配置 - 覆盖系统各模块数据
     this.searchConfigs = {
       companies: {
         table: 'companies',
-        fields: ['name', 'legal_person', 'description'],
-        displayName: '公司信息',
+        fields: ['name', 'legal_person'],
+        displayName: '公司管理',
         icon: 'fas fa-building',
         link: '/finance/companies'
       },
       feedback: {
         table: 'feedback',
-        fields: ['content', 'room_number'],
-        joins: ['LEFT JOIN stores ON feedback.store_id = stores.id'],
-        selectFields: ['feedback.*', 'stores.name as store_name'],
+        fields: ['content', 'room_number', 'contact'],
         displayName: '客户反馈',
-        icon: 'fas fa-comment-dots',
-        link: '/admin/feedback-detail'
+        icon: 'fas fa-comments',
+        link: '/guest-service/feedback',
+        joins: ['LEFT JOIN stores s ON feedback.store_id = s.id'],
+        selectFields: ['feedback.*', 's.name as store_name']
       },
       stores: {
-        table: 'stores', 
+        table: 'stores',
         fields: ['name', 'address', 'contact'],
         displayName: '门店信息',
         icon: 'fas fa-store',
@@ -32,14 +32,16 @@ class GlobalSearchService {
         fields: ['hotel_name', 'hotel_id'],
         displayName: '酒店数据',
         icon: 'fas fa-hotel',
-        link: '/luopan/dashboard'
+        link: '/luopan'
       },
       wechatPermissions: {
         table: 'wechat_permissions',
-        fields: ['real_name', 'phone'],
+        fields: ['real_name', 'openid'],
         displayName: '微信权限',
-        icon: 'fab fa-weixin',
-        link: '/admin/managers'
+        icon: 'fas fa-user-check',
+        link: '/admin/managers',
+        joins: ['LEFT JOIN stores s ON wechat_permissions.store_id = s.id'],
+        selectFields: ['wechat_permissions.*', 's.name as store_name']
       }
     };
   }
@@ -143,44 +145,60 @@ class GlobalSearchService {
   }
 
   /**
-   * 格式化搜索结果
+   * 格式化搜索结果 - 支持多种数据类型
    */
   formatSearchResult(row, type, config) {
-    let title, subtitle, link;
+    let title, subtitle, link, additionalInfo;
 
     switch (type) {
       case 'companies':
         title = row.name;
-        subtitle = `法人: ${row.legal_person || '未设置'}`;
-        link = `${config.link}?id=${row.id}`;
+        subtitle = `法人代表：${row.legal_person || '未设置'}`;
+        link = `/finance/companies/detail?id=${row.id}`;
+        
+        // 添加更多公司信息显示
+        additionalInfo = {
+          registeredCapital: row.registered_capital ? `注册资本：￥${Number(row.registered_capital).toLocaleString()}` : '',
+          balance: row.balance ? `余额：￥${Number(row.balance).toLocaleString()}` : '',
+          createdAt: row.created_at ? `创建时间：${new Date(row.created_at).toLocaleDateString('zh-CN')}` : ''
+        };
+        
+        // 组合副标题信息
+        const infoItems = [
+          subtitle,
+          additionalInfo.registeredCapital,
+          additionalInfo.balance
+        ].filter(item => item);
+        
+        subtitle = infoItems.join(' | ');
         break;
 
       case 'feedback':
-        title = `${row.store_name || '未知门店'} - ${row.room_number || '未知房间'}`;
-        subtitle = row.content ? row.content.substring(0, 50) + '...' : '无内容';
-        link = `${config.link}?id=${row.id}`;
+        title = `房间${row.room_number} - ${row.content.substring(0, 30)}${row.content.length > 30 ? '...' : ''}`;
+        subtitle = `门店：${row.store_name || '未知'} | 联系方式：${row.contact || '未提供'} | 状态：${this.getStatusText(row.status)}`;
+        link = `/guest-service/feedback/detail?id=${row.id}`;
         break;
 
       case 'stores':
         title = row.name;
-        subtitle = row.address || row.contact || '无详细信息';
-        link = `${config.link}?id=${row.id}`;
+        subtitle = `地址：${row.address || '未设置'} | 联系方式：${row.contact || '未设置'}`;
+        link = `/guest-service/stores/detail?id=${row.id}`;
         break;
 
       case 'luopanHotels':
         title = row.hotel_name;
-        subtitle = `酒店ID: ${row.hotel_id}`;
-        link = `${config.link}?hotel_id=${row.hotel_id}`;
+        subtitle = `酒店编号：${row.hotel_id} | 数据来源：罗盘系统`;
+        link = `/luopan/hotel/${row.hotel_id}`;
         break;
 
       case 'wechatPermissions':
-        title = row.real_name || '未命名用户';
-        subtitle = row.phone || '无手机号';
-        link = `${config.link}?openid=${row.openid}`;
+        title = row.real_name || `用户${row.openid.substring(0, 8)}...`;
+        subtitle = `管理权限：${row.store_name || '全部门店'} | 状态：${this.getPermissionStatus(row.status)} | OpenID：${row.openid.substring(0, 12)}...`;
+        link = `/admin/managers/detail?id=${row.id}`;
         break;
 
       default:
-        title = row.name || row.title || '未知';
+        title = row.name || row.title || row.real_name || '未知项目';
         subtitle = '查看详情';
         link = config.link;
     }
@@ -190,8 +208,34 @@ class GlobalSearchService {
       title,
       subtitle,
       link,
+      additionalInfo,
       raw: row
     };
+  }
+
+  /**
+   * 获取反馈状态文本
+   */
+  getStatusText(status) {
+    const statusMap = {
+      'received': '待处理',
+      'processing': '处理中',
+      'completed': '已完成',
+      'cancelled': '已取消'
+    };
+    return statusMap[status] || status;
+  }
+
+  /**
+   * 获取权限状态文本
+   */
+  getPermissionStatus(status) {
+    const statusMap = {
+      'pending': '待审批',
+      'approved': '已批准',
+      'rejected': '已拒绝'
+    };
+    return statusMap[status] || status;
   }
 
   /**

@@ -78,75 +78,6 @@
                 </div>
             </div>
 
-            <!-- 统计卡片 -->
-            <div class="row mb-4">
-                <div class="col-xl-3 col-md-6 mb-4">
-                    <div class="card stats-card">
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col">
-                                    <h5 class="card-title text-uppercase mb-0">门店总数</h5>
-                                    <span class="h2 font-weight-bold mb-0"><%= overview.totalStores %></span>
-                                </div>
-                                <div class="col-auto">
-                                    <i class="fas fa-building stats-icon"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-xl-3 col-md-6 mb-4">
-                    <div class="card bg-success text-white">
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col">
-                                    <h5 class="card-title text-uppercase mb-0">房间总数</h5>
-                                    <span class="h2 font-weight-bold mb-0"><%= overview.totalRooms %></span>
-                                    <p class="mb-0">可用: <%= overview.availableRooms %></p>
-                                </div>
-                                <div class="col-auto">
-                                    <i class="fas fa-bed stats-icon"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-xl-3 col-md-6 mb-4">
-                    <div class="card bg-warning text-white">
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col">
-                                    <h5 class="card-title text-uppercase mb-0">反馈总数</h5>
-                                    <span class="h2 font-weight-bold mb-0"><%= overview.totalFeedback %></span>
-                                    <p class="mb-0">待处理: <%= overview.pendingFeedback %></p>
-                                </div>
-                                <div class="col-auto">
-                                    <i class="fas fa-comments stats-icon"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-xl-3 col-md-6 mb-4">
-                    <div class="card bg-info text-white">
-                        <div class="card-body">
-                            <div class="row">
-                                <div class="col">
-                                    <h5 class="card-title text-uppercase mb-0">入住率</h5>
-                                    <span class="h2 font-weight-bold mb-0"><%= occupancyRate %>%</span>
-                                    <p class="mb-0">已入住: <%= overview.occupiedRooms %></p>
-                                </div>
-                                <div class="col-auto">
-                                    <i class="fas fa-chart-pie stats-icon"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
 
             <!-- 历史数据同步模块（仪表板增强功能） -->
             <div class="row mb-4">
@@ -214,10 +145,18 @@
                             <h5 class="mb-0">
                                 <i class="fas fa-building me-2"></i>
                                 门店概览
+                                <small class="badge bg-success ms-2">
+                                    <i class="fas fa-sync-alt me-1"></i>实时数据
+                                </small>
                             </h5>
-                            <a href="/guest-service/stores" class="btn btn-sm btn-primary">
-                                <i class="fas fa-cog me-1"></i>管理
-                            </a>
+                            <div class="d-flex gap-2">
+                                <small class="text-muted align-self-center">
+                                    <i class="fas fa-clock me-1"></i>5分钟缓存
+                                </small>
+                                <a href="/guest-service/stores" class="btn btn-sm btn-primary">
+                                    <i class="fas fa-cog me-1"></i>管理
+                                </a>
+                            </div>
                         </div>
                         <div class="card-body">
                             <% if (stores && stores.length > 0) { %>
@@ -227,8 +166,6 @@
                                         <tr>
                                             <th>门店名称</th>
                                             <th>房间数</th>
-                                            <th>可用</th>
-                                            <th>已入住</th>
                                             <th>入住率</th>
                                             <th>昨天收入</th>
                                             <th>月累计收入</th>
@@ -243,16 +180,10 @@
                                                 <small class="text-muted"><%= store.address || '地址未设置' %></small>
                                             </td>
                                             <td><%= store.room_count || 0 %></td>
-                                            <td><span class="badge bg-success"><%= store.available_rooms || 0 %></span></td>
-                                            <td><span class="badge bg-danger"><%= store.occupied_rooms || 0 %></span></td>
                                             <td>
                                                 <% 
-                                                    // 确保入住率计算正确，不超过100%
-                                                    let storeOccupancy = 0;
-                                                    if (store.room_count > 0) {
-                                                        const occupancyRate = (store.occupied_rooms / store.room_count) * 100;
-                                                        storeOccupancy = Math.min(100, Math.round(occupancyRate));
-                                                    }
+                                                    // 使用罗盘API直接返回的入住率数据
+                                                    const storeOccupancy = Math.round(store.occupancy_rate || 0);
                                                 %>
                                                 <div class="progress" style="height: 8px;">
                                                     <div class="progress-bar" style="width: <%= storeOccupancy %>%"></div>
@@ -777,12 +708,32 @@
         html += '<div class="col-md-6">';
         html += '<div class="card bg-light">';
         html += '<div class="card-body">';
-        html += '<h6 class="card-title"><i class="fas fa-calendar-alt me-2"></i>同步日期</h6>';
+        html += '<h6 class="card-title"><i class="fas fa-calendar-alt me-2"></i>详细结果</h6>';
         
         data.results.forEach(result => {
             const icon = result.success ? 'fa-check-circle text-success' : 'fa-times-circle text-danger';
-            const stats = result.success ? `${result.syncedHotels}/${result.totalHotels} 酒店` : '失败';
-            html += `<p class="mb-1"><i class="fas ${icon} me-2"></i>${result.date}: ${stats}</p>`;
+            if (result.success) {
+                const syncedCount = result.syncedHotels || 0;
+                const totalCount = result.totalHotels || 0;
+                const failedCount = result.failedHotels || 0;
+                const skippedCount = result.skippedHotels || 0;
+                
+                html += `<p class="mb-1"><i class="fas ${icon} me-2"></i><strong>${result.date}</strong> (共${totalCount}个酒店):</p>`;
+                if (syncedCount > 0) {
+                    html += `<small class="text-success ms-4">✓ 新同步: ${syncedCount}个酒店</small><br>`;
+                }
+                if (skippedCount > 0) {
+                    html += `<small class="text-info ms-4">⏭ 已存在: ${skippedCount}个酒店</small><br>`;
+                }
+                if (failedCount > 0) {
+                    html += `<small class="text-warning ms-4">⚠ 失败: ${failedCount}个酒店</small><br>`;
+                }
+            } else {
+                html += `<p class="mb-1"><i class="fas ${icon} me-2"></i>${result.date}: 同步失败</p>`;
+                if (result.error) {
+                    html += `<small class="text-danger ms-4">${result.error}</small><br>`;
+                }
+            }
         });
         
         html += '</div>';

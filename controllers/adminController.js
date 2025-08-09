@@ -538,50 +538,185 @@ class AdminController {
   }
 
   /**
+   * 管理员管理调试端点
+   * GET /admin/managers/debug
+   */
+  static async debugManagers(req, res) {
+    try {
+      const { query } = require('../config/database');
+      
+      // 数据库连接测试
+      const connectionTest = await query('SELECT 1 as test');
+      
+      // 表存在性检查
+      const tablesCheck = await query(`
+        SELECT name FROM sqlite_master 
+        WHERE type='table' AND name IN ('wechat_permissions', 'stores')
+      `);
+      
+      // 数据查询测试
+      const dataTest = await query(`
+        SELECT COUNT(*) as count FROM wechat_permissions WHERE status = 'approved'
+      `);
+      
+      // 权限数据样本
+      const sampleData = await query(`
+        SELECT id, real_name, store_id, status, applied_at FROM wechat_permissions 
+        WHERE status = 'approved' LIMIT 5
+      `);
+
+      // 权限状态统计
+      const statusStats = await query(`
+        SELECT status, COUNT(*) as count 
+        FROM wechat_permissions 
+        GROUP BY status
+      `);
+
+      // 门店数据检查
+      const storeCount = await query('SELECT COUNT(*) as count FROM stores');
+      const storesSample = await query('SELECT id, name FROM stores LIMIT 3');
+      
+      res.json({
+        timestamp: new Date().toISOString(),
+        user: req.user ? {
+          id: req.user.id || req.user.openid,
+          role: req.user.role || 'unknown'
+        } : null,
+        requestInfo: {
+          ip: req.ip,
+          userAgent: req.get('User-Agent'),
+          path: req.path,
+          method: req.method
+        },
+        tests: {
+          databaseConnection: connectionTest.length > 0,
+          tablesExist: tablesCheck.map(t => t.name),
+          managerCount: dataTest[0].count,
+          storeCount: storeCount[0].count,
+          sampleManagers: sampleData,
+          sampleStores: storesSample,
+          statusStatistics: statusStats
+        },
+        environment: {
+          nodeEnv: process.env.NODE_ENV,
+          databaseType: process.env.DB_TYPE || 'sqlite'
+        }
+      });
+    } catch (error) {
+      res.status(500).json({
+        error: error.message,
+        stack: process.env.NODE_ENV === 'development' ? error.stack : undefined,
+        timestamp: new Date().toISOString()
+      });
+    }
+  }
+
+  /**
    * 显示管理员列表页面
    * GET /admin/managers
    */
   static async showManagers(req, res) {
     try {
-      console.log('获取管理员列表');
+      console.log('🔍 开始加载管理员管理页面');
+      console.log('👤 请求用户:', req.user ? `${req.user.id || req.user.openid}` : '未认证');
+      console.log('🌍 请求来源:', req.ip, req.get('User-Agent'));
 
       // 设置正确的响应头
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
 
-      // 获取所有已批准的管理员权限
+      // 分步骤验证数据库查询
+      const { query } = require('../config/database');
+      
+      console.log('📋 第一步：检查数据库表是否存在');
+      const tablesCheck = await query(`
+        SELECT name FROM sqlite_master 
+        WHERE type='table' AND name IN ('wechat_permissions', 'stores')
+      `);
+      console.log('✅ 数据库表检查结果:', tablesCheck.map(t => t.name));
+      
+      if (tablesCheck.length !== 2) {
+        throw new Error('数据库表不完整，请联系系统管理员');
+      }
+
+      console.log('📊 第二步：执行管理员数据查询');
       const sql = `
-        SELECT wp.*, s.name as store_name, s.id as store_id
+        SELECT 
+          wp.id,
+          wp.openid,
+          wp.real_name,
+          wp.store_id,
+          wp.status,
+          wp.applied_at,
+          wp.approved_at,
+          COALESCE(s.name, '未知门店') as store_name
         FROM wechat_permissions wp
         LEFT JOIN stores s ON wp.store_id = s.id
         WHERE wp.status = 'approved'
         ORDER BY wp.real_name ASC, wp.applied_at DESC
       `;
-
-      const { query } = require('../config/database');
+      
+      console.log('🔍 执行SQL查询...');
+      const startTime = Date.now();
       const managers = await query(sql);
+      const queryTime = Date.now() - startTime;
+      
+      console.log(`✅ 查询完成，耗时: ${queryTime}ms`);
+      console.log(`📈 查询结果: ${managers.length} 条管理员记录`);
 
-      console.log('查询到的管理员数据:', managers.map(m => ({
-        openid: m.openid,
-        real_name: m.real_name,
-        store_id: m.store_id
-      })));
+      if (managers.length > 0) {
+        console.log('📋 管理员列表预览:');
+        managers.slice(0, 3).forEach((manager, index) => {
+          console.log(`  ${index + 1}. ${manager.real_name || '未设置'} (${manager.store_id === 0 ? '所有酒店' : manager.store_name}) - ${manager.openid.substring(0, 12)}...`);
+        });
+      } else {
+        console.log('⚠️ 未找到已批准的管理员记录');
+      }
 
-      // 处理数据，将store_id=0的显示为"所有酒店"
+      console.log('🔄 第三步：处理数据格式');
       const processedManagers = managers.map(manager => ({
         ...manager,
-        store_name: manager.store_id === 0 ? '所有酒店' : (manager.store_name || '未知门店')
+        store_name: manager.store_id === 0 ? '所有酒店' : (manager.store_name || '未知门店'),
+        openid_display: `${manager.openid.substring(0, 12)}...`,
+        applied_at_display: manager.applied_at ? new Date(manager.applied_at).toLocaleDateString('zh-CN') : '未知'
       }));
+
+      console.log('🏁 第四步：准备渲染页面');
+      console.log(`📄 渲染参数: title="管理员管理", managers数量=${processedManagers.length}`);
 
       res.render('admin/managers', {
         title: '管理员管理',
-        managers: processedManagers
+        managers: processedManagers,
+        user: req.user || null,
+        currentPage: 'admin-managers',
+        timestamp: new Date().toISOString()
       });
+
+      console.log('✅ 管理员管理页面渲染完成');
+
     } catch (error) {
-      console.error('获取管理员列表失败:', error);
+      console.error('❌ 管理员列表页面加载失败:');
+      console.error('错误类型:', error.constructor.name);
+      console.error('错误消息:', error.message);
+      console.error('错误堆栈:', error.stack);
+      
+      // 尝试获取更多错误上下文
+      if (error.code) {
+        console.error('错误代码:', error.code);
+      }
+      if (error.errno) {
+        console.error('错误编号:', error.errno);
+      }
+      
       res.status(500).render('error', {
-        title: '系统错误',
-        message: '获取管理员列表失败，请稍后重试',
-        error: { status: 500 }
+        title: '管理员管理页面加载失败',
+        message: process.env.NODE_ENV === 'development' 
+          ? `详细错误: ${error.message}` 
+          : '系统内部错误，请稍后重试或联系管理员',
+        error: {
+          status: 500,
+          stack: process.env.NODE_ENV === 'development' ? error.stack : undefined,
+          timestamp: new Date().toISOString()
+        }
       });
     }
   }

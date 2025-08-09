@@ -110,6 +110,7 @@ class HistoricalDataSyncService {
             
             let syncedHotels = 0;
             let failedHotels = 0;
+            let skippedHotels = 0;
             const hotelResults = [];
             
             for (const hotel of activeHotels) {
@@ -125,6 +126,7 @@ class HistoricalDataSyncService {
                     // 如果数据已存在，跳过
                     if (existingRoomStats.length > 0 && existingRevenueStats.length > 0) {
                         console.log(`⏭️ 跳过 ${hotel.hotel_name} (${date}) - 数据已存在`);
+                        skippedHotels++;
                         hotelResults.push({
                             hotelId: hotel.hotel_id,
                             hotelName: hotel.hotel_name,
@@ -136,32 +138,34 @@ class HistoricalDataSyncService {
                     
                     // 调用罗盘API获取数据
                     const [roomData, revenueData] = await Promise.all([
-                        this.apiService.getRoomStatsByDate(hotel.hotel_id, date),
-                        this.apiService.getRevenueStatsByDate(hotel.hotel_id, date)
+                        this.apiService.getHotelDailyRoomRent(hotel.hotel_id, date),
+                        this.apiService.getHotelDailyRevenue(hotel.hotel_id, date)
                     ]);
                     
                     // 保存房间统计数据
-                    if (roomData && !existingRoomStats.length) {
+                    if (roomData && !roomData.error && !existingRoomStats.length) {
                         await LuopanRoomStats.create({
                             hotel_id: hotel.hotel_id,
                             date: date,
-                            total_rooms: roomData.totalRooms || 0,
-                            rent_rooms: roomData.rentRooms || 0,
-                            available_rooms: roomData.availableRooms || 0,
-                            occupancy_rate: roomData.occupancyRate || 0
+                            total_rooms: roomData.total_room || 0,
+                            rent_rooms: roomData.rent_room || 0,
+                            hourly_rooms: roomData.hourly_room || 0,
+                            occupancy_rate: roomData.rent_ratio || 0
                         });
+                        console.log(`✅ 保存房间统计: ${hotel.hotel_name} ${date} - 总房间${roomData.total_room}，出租${roomData.rent_room}，入住率${roomData.rent_ratio}%`);
                     }
                     
                     // 保存收入统计数据
-                    if (revenueData && !existingRevenueStats.length) {
+                    if (revenueData && !revenueData.error && !existingRevenueStats.length) {
                         await LuopanRevenueStats.create({
                             hotel_id: hotel.hotel_id,
                             date: date,
-                            total_revenue: revenueData.totalRevenue || 0,
-                            room_revenue: revenueData.roomRevenue || 0,
-                            other_revenue: revenueData.otherRevenue || 0,
-                            average_room_rate: revenueData.averageRoomRate || 0
+                            total_revenue: revenueData.total_revenue || 0,
+                            room_fee_revenue: revenueData.room_fee_revenue || 0,
+                            extra_revenue: revenueData.extra_revenue || 0,
+                            hourly_room_revenue: revenueData.hourly_room_revenue || 0
                         });
+                        console.log(`✅ 保存收入统计: ${hotel.hotel_name} ${date} - 总收入¥${revenueData.total_revenue}`);
                     }
                     
                     syncedHotels++;
@@ -194,6 +198,7 @@ class HistoricalDataSyncService {
                 totalHotels: activeHotels.length,
                 syncedHotels,
                 failedHotels,
+                skippedHotels,
                 hotelResults
             };
             

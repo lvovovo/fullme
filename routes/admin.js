@@ -24,6 +24,12 @@ router.post('/add-manager/confirm', adminController.confirmAddManager);
 // ========== 管理员管理模块路由 ==========
 
 /**
+ * 管理员管理调试端点 (开发用)
+ * GET /admin/managers/debug
+ */
+router.get('/managers/debug', adminController.debugManagers);
+
+/**
  * 管理员列表页面
  * GET /admin/managers
  */

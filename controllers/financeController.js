@@ -10,6 +10,7 @@ class FinanceController {
     try {
       const page = parseInt(req.query.page) || 1;
       const keyword = req.query.keyword || '';
+      const highlight = req.query.highlight || ''; // 从搜索传来的高亮公司ID
       
       const result = await Company.getAll(page, 10, keyword);
       
@@ -18,6 +19,7 @@ class FinanceController {
         companies: result.companies,
         pagination: result.pagination,
         filters: { keyword },
+        highlight, // 传递给模板用于高亮显示
         currentPage: 'finance-companies'
       });
     } catch (error) {
@@ -343,6 +345,55 @@ class FinanceController {
       res.status(500).json({
         success: false,
         message: error.message || '删除公司失败'
+      });
+    }
+  }
+  
+  // 公司详情页面
+  static async getCompanyDetail(req, res) {
+    try {
+      const { id } = req.query;
+      
+      if (!id) {
+        return res.status(400).render('error', {
+          title: '参数错误 - 富米内部系统',
+          message: '缺少公司ID参数',
+          error: {}
+        });
+      }
+      
+      const company = await Company.getById(id);
+      
+      if (!company) {
+        return res.status(404).render('error', {
+          title: '公司不存在 - 富米内部系统',
+          message: '未找到指定的公司信息',
+          error: {}
+        });
+      }
+
+      // 获取公司的股东信息
+      const shareholders = await Shareholder.getByCompanyId(id);
+      
+      // 获取公司相关的交易记录
+      const transactions = await Transaction.getAll(1, 10, { 
+        from_id: id 
+      });
+
+      res.render('finance/company-detail', {
+        title: `${company.name} - 公司详情 - 富米内部系统`,
+        company,
+        shareholders,
+        transactions: transactions.transactions || [],
+        currentPage: 'finance-companies'
+      });
+      
+    } catch (error) {
+      console.error('获取公司详情失败:', error);
+      res.status(500).render('error', {
+        title: '错误 - 富米内部系统',
+        message: '获取公司详情失败',
+        error: {}
       });
     }
   }

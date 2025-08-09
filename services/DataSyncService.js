@@ -343,8 +343,8 @@ class DataSyncService {
         return new Promise((resolve, reject) => {
             const sql = `
                 INSERT OR REPLACE INTO room_stats
-                (hotel_id, date, total_rooms, rent_rooms, occupancy_rate, raw_api_data, sync_time)
-                VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+                (hotel_id, date, total_rooms, rent_rooms, occupancy_rate)
+                VALUES (?, ?, ?, ?, ?)
             `;
 
             db.run(sql, [
@@ -352,8 +352,7 @@ class DataSyncService {
                 data.date,
                 data.totalRooms,
                 data.rentRooms,
-                data.occupancyRate,
-                data.rawApiData
+                data.occupancyRate
             ], function(err) {
                 if (err) {
                     console.error('❌ 保存房间统计数据失败:', err.message);
@@ -375,15 +374,14 @@ class DataSyncService {
         return new Promise((resolve, reject) => {
             const sql = `
                 INSERT OR REPLACE INTO revenue_stats
-                (hotel_id, date, total_revenue, raw_api_data, sync_time)
-                VALUES (?, ?, ?, ?, datetime('now'))
+                (hotel_id, date, total_revenue)
+                VALUES (?, ?, ?)
             `;
 
             db.run(sql, [
                 data.hotelId,
                 data.date,
-                data.totalRevenue,
-                data.rawApiData
+                data.totalRevenue
             ], function(err) {
                 if (err) {
                     console.error('❌ 保存收入统计数据失败:', err.message);

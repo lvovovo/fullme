@@ -1,0 +1,339 @@
+<%- include('../partials/header') %>
+
+<div class="container-fluid">
+    <div class="row">
+        <%- include('../partials/sidebar') %>
+
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
+            <!-- 页面标题和导航 -->
+            <div class="pt-3 pb-2 mb-3 border-bottom">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <nav aria-label="breadcrumb">
+                            <ol class="breadcrumb mb-2">
+                                <li class="breadcrumb-item"><a href="/dashboard">仪表板</a></li>
+                                <li class="breadcrumb-item"><a href="/finance/companies">公司管理</a></li>
+                                <li class="breadcrumb-item active"><%= company.name %></li>
+                            </ol>
+                        </nav>
+                        <h1 class="h2">
+                            <i class="bi bi-building text-primary"></i>
+                            公司详情
+                        </h1>
+                    </div>
+                    <div>
+                        <button type="button" class="btn btn-outline-primary" onclick="editCompany(<%= company.id %>)">
+                            <i class="bi bi-pencil"></i> 编辑
+                        </button>
+                        <a href="/finance/companies" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left"></i> 返回列表
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 公司基本信息卡片 -->
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="card shadow">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="bi bi-info-circle text-primary"></i>
+                                基本信息
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <table class="table table-borderless">
+                                        <tr>
+                                            <th class="text-muted" width="30%">公司名称</th>
+                                            <td><strong><%= company.name %></strong></td>
+                                        </tr>
+                                        <tr>
+                                            <th class="text-muted">法人代表</th>
+                                            <td><%= company.legal_person || '未设置' %></td>
+                                        </tr>
+                                        <tr>
+                                            <th class="text-muted">注册资本</th>
+                                            <td class="text-success">
+                                                ¥<%= Number(company.registered_capital || 0).toLocaleString() %>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </div>
+                                <div class="col-md-6">
+                                    <table class="table table-borderless">
+                                        <tr>
+                                            <th class="text-muted" width="30%">当前余额</th>
+                                            <td>
+                                                <span class="<%= company.balance >= 0 ? 'text-success' : 'text-danger' %>">
+                                                    ¥<%= Number(company.balance || 0).toLocaleString() %>
+                                                </span>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th class="text-muted">创建时间</th>
+                                            <td>
+                                                <span data-utc-time="<%= company.created_at %>"></span>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <th class="text-muted">更新时间</th>
+                                            <td>
+                                                <span data-utc-time="<%= company.updated_at %>"></span>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 股东信息 -->
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="card shadow">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0">
+                                <i class="bi bi-people text-primary"></i>
+                                股东信息
+                            </h5>
+                            <a href="/finance/shareholders?company_id=<%= company.id %>" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-plus"></i> 管理股东
+                            </a>
+                        </div>
+                        <div class="card-body">
+                            <% if (shareholders && shareholders.length > 0) { %>
+                                <div class="table-responsive">
+                                    <table class="table table-hover">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>股东姓名</th>
+                                                <th>持股比例</th>
+                                                <th>已实缴金额</th>
+                                                <th>股权价值</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <% shareholders.forEach(shareholder => { %>
+                                                <tr>
+                                                    <td><strong><%= shareholder.name %></strong></td>
+                                                    <td>
+                                                        <span class="badge bg-primary">
+                                                            <%= shareholder.percentage %>%
+                                                        </span>
+                                                    </td>
+                                                    <td class="text-success">
+                                                        ¥<%= Number(shareholder.paid_capital || 0).toLocaleString() %>
+                                                    </td>
+                                                    <td class="text-info">
+                                                        ¥<%= Number((company.registered_capital * shareholder.percentage / 100) || 0).toLocaleString() %>
+                                                    </td>
+                                                </tr>
+                                            <% }); %>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                
+                                <!-- 股权结构总结 -->
+                                <div class="row mt-3">
+                                    <div class="col-md-6">
+                                        <div class="alert alert-info">
+                                            <strong>持股比例总计：</strong>
+                                            <%= shareholders.reduce((sum, s) => sum + s.percentage, 0) %>%
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="alert alert-success">
+                                            <strong>实缴资本总计：</strong>
+                                            ¥<%= shareholders.reduce((sum, s) => sum + (s.paid_capital || 0), 0).toLocaleString() %>
+                                        </div>
+                                    </div>
+                                </div>
+                            <% } else { %>
+                                <div class="text-center py-4 text-muted">
+                                    <i class="bi bi-people display-6 d-block mb-2"></i>
+                                    <p>暂无股东信息</p>
+                                    <a href="/finance/shareholders?company_id=<%= company.id %>" class="btn btn-primary">
+                                        <i class="bi bi-plus"></i> 添加股东
+                                    </a>
+                                </div>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 最近交易记录 -->
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="card shadow">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0">
+                                <i class="bi bi-currency-exchange text-primary"></i>
+                                最近交易记录
+                            </h5>
+                            <a href="/finance/transactions?from_id=<%= company.id %>" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-list"></i> 查看全部
+                            </a>
+                        </div>
+                        <div class="card-body">
+                            <% if (transactions && transactions.length > 0) { %>
+                                <div class="table-responsive">
+                                    <table class="table table-hover">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>交易类型</th>
+                                                <th>金额</th>
+                                                <th>对方</th>
+                                                <th>描述</th>
+                                                <th>交易时间</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <% transactions.forEach(transaction => { %>
+                                                <tr>
+                                                    <td>
+                                                        <span class="badge bg-secondary">
+                                                            <%= transaction.transaction_type %>
+                                                        </span>
+                                                    </td>
+                                                    <td class="<%= transaction.amount >= 0 ? 'text-success' : 'text-danger' %>">
+                                                        ¥<%= Number(transaction.amount || 0).toLocaleString() %>
+                                                    </td>
+                                                    <td><%= transaction.to_company_name || transaction.shareholder_name || '-' %></td>
+                                                    <td><%= transaction.description || '-' %></td>
+                                                    <td>
+                                                        <span data-utc-time="<%= transaction.transaction_date %>"></span>
+                                                    </td>
+                                                </tr>
+                                            <% }); %>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            <% } else { %>
+                                <div class="text-center py-4 text-muted">
+                                    <i class="bi bi-currency-exchange display-6 d-block mb-2"></i>
+                                    <p>暂无交易记录</p>
+                                </div>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+</div>
+
+<!-- 编辑公司模态框 -->
+<div class="modal fade" id="editCompanyModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-pencil"></i>
+                    编辑公司信息
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editCompanyForm">
+                <div class="modal-body">
+                    <input type="hidden" id="edit_company_id" name="id" value="<%= company.id %>">
+                    <div class="mb-3">
+                        <label for="edit_name" class="form-label">公司名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="edit_name" name="name" value="<%= company.name %>" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="edit_legal_person" class="form-label">法人代表 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="edit_legal_person" name="legal_person" value="<%= company.legal_person || '' %>" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="edit_registered_capital" class="form-label">注册资本 (元)</label>
+                        <input type="number" class="form-control" id="edit_registered_capital" name="registered_capital" step="0.01" min="0" value="<%= company.registered_capital %>">
+                    </div>
+                    <div class="mb-3">
+                        <label for="edit_balance" class="form-label">余额 (元)</label>
+                        <input type="number" class="form-control" id="edit_balance" name="balance" step="0.01" value="<%= company.balance %>">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存更改</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script>
+    // 编辑公司
+    function editCompany(id) {
+        new bootstrap.Modal(document.getElementById('editCompanyModal')).show();
+    }
+    
+    // 更新公司信息
+    document.getElementById('editCompanyForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        const data = Object.fromEntries(formData);
+        const id = data.id;
+        delete data.id;
+        
+        try {
+            const response = await fetch(`/finance/api/companies/${id}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data)
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                Swal.fire({
+                    icon: 'success',
+                    title: '更新成功',
+                    text: result.message
+                }).then(() => {
+                    window.location.reload();
+                });
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: '更新失败',
+                    text: result.message
+                });
+            }
+        } catch (error) {
+            console.error('更新公司失败:', error);
+            Swal.fire({
+                icon: 'error',
+                title: '系统错误',
+                text: '更新公司时发生错误，请重试'
+            });
+        }
+    });
+    
+    // 时间转换
+    document.addEventListener('DOMContentLoaded', function() {
+        const timeElements = document.querySelectorAll('[data-utc-time]');
+        timeElements.forEach(element => {
+            const utcTime = element.getAttribute('data-utc-time');
+            if (utcTime) {
+                const utcDate = new Date(utcTime);
+                element.textContent = utcDate.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' });
+            }
+        });
+    });
+</script>
+
+<%- include('../partials/footer') %>

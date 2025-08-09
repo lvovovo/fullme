@@ -69,7 +69,7 @@
                             <tbody>
                                 <% if (companies && companies.length > 0) { %>
                                     <% companies.forEach(company => { %>
-                                        <tr>
+                                        <tr <%= (typeof highlight !== 'undefined' && highlight == company.id) ? 'class="table-warning" id="highlighted-company"' : '' %>>
                                             <td>
                                                 <input type="checkbox" class="company-checkbox" value="<%= company.id %>" onchange="toggleBatchDeleteBtn()">
                                             </td>
@@ -654,6 +654,17 @@
                 element.textContent = utcDate.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' });
             }
         });
+
+        // 滚动到高亮的公司行
+        const highlightedRow = document.getElementById('highlighted-company');
+        if (highlightedRow) {
+            setTimeout(() => {
+                highlightedRow.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center'
+                });
+            }, 300);
+        }
     });
 </script>
 

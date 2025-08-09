@@ -30,6 +30,9 @@ router.get('/dashboard', FinanceController.getDashboard);
 // 公司列表页面
 router.get('/companies', FinanceController.getCompanies);
 
+// 公司详情页面
+router.get('/companies/detail', FinanceController.getCompanyDetail);
+
 // 公司 API 路由
 router.post('/api/companies', FinanceController.addCompany);
 router.post('/api/companies/batch-import', upload.single('csvFile'), FinanceController.batchImportCompanies);
